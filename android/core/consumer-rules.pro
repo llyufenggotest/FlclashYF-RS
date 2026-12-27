@@ -1,0 +1,3 @@
+-keep class cc.chenx.flclash.core.mobile.** { *; }
+-keep class cc.chenx.flclash.core.FrameReceiver { *; }
+-keep class cc.chenx.flclash.core.PlatformHost { *; }
