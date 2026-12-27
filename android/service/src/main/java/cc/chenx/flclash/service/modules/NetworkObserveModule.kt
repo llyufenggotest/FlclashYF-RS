@@ -12,7 +12,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.getSystemService
-import cc.chenx.flclash.core.Core
+import cc.chenx.flclash.core.AppCore
+import cc.chenx.flclash.core.SESSION_REOPEN_DELAY_MILLIS
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -122,8 +123,12 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
         if (dnsList == currentDnsList) {
             return
         }
-        currentDnsList = dnsList
-        Core.updateDNS(dnsList.joinToString(","))
+        if (AppCore.updateDns(dnsList)) {
+            currentDnsList = dnsList
+        } else {
+            // The concord session is not open yet; the Go Core always takes it.
+            mainHandler.postDelayed(::updateNetwork, SESSION_REOPEN_DELAY_MILLIS)
+        }
     }
 
     private fun updateDefaultRoute(interfaceName: String, gateway: String) {
@@ -132,7 +137,7 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
         }
         currentInterfaceName = interfaceName
         currentGateway = gateway
-        Core.updateNetwork(interfaceName, gateway)
+        AppCore.updateNetwork(interfaceName, gateway)
     }
 
     override fun stop() {

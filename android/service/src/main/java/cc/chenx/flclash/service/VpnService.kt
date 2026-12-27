@@ -12,6 +12,7 @@ import androidx.core.content.getSystemService
 import cc.chenx.flclash.common.AccessControlMode
 import cc.chenx.flclash.common.GlobalState
 import cc.chenx.flclash.common.R as CommonR
+import cc.chenx.flclash.core.AppCore
 import cc.chenx.flclash.core.Core
 import cc.chenx.flclash.service.models.CIDR
 import cc.chenx.flclash.service.models.VpnOptions
@@ -88,7 +89,7 @@ class VpnService : SystemVpnService(), ManagedService {
         }
 
     override fun onLowMemory() {
-        Core.forceGC()
+        AppCore.forceGC()
         super.onLowMemory()
     }
 
@@ -153,7 +154,7 @@ class VpnService : SystemVpnService(), ManagedService {
                 // then hangs until it times out. Tear the VPN down instead of
                 // reporting a start that only looks successful.
                 check(
-                    Core.startTun(
+                    AppCore.startTun(
                         fd = fd,
                         protect = this::protect,
                         resolveUid = this::resolveUid,
@@ -286,7 +287,7 @@ class VpnService : SystemVpnService(), ManagedService {
 
     private fun stopTunLocked() {
         if (tunRunning) {
-            Core.stopTun()
+            AppCore.stopTun()
             tunRunning = false
         }
     }

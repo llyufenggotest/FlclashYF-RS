@@ -9,7 +9,7 @@ import android.os.IBinder
 import android.os.Looper
 import cc.chenx.flclash.common.GlobalState
 import cc.chenx.flclash.common.intent
-import cc.chenx.flclash.core.Core
+import cc.chenx.flclash.core.AppCore
 import cc.chenx.flclash.service.ManagedService
 import cc.chenx.flclash.service.ProxyService
 import cc.chenx.flclash.service.ServiceConfig
@@ -44,11 +44,11 @@ object ServiceController {
     private fun release() {
         clearBinding()
         runtime = null
-        Core.stopListener()
+        AppCore.stopListener()
     }
 
     fun invokeMethod(data: String, callback: (String) -> Unit): Result<Unit> = runCatching {
-        Core.invokeMethod(data) { result ->
+        AppCore.invokeMethod(data) { result ->
             callback(result.orEmpty())
         }
     }
@@ -58,14 +58,14 @@ object ServiceController {
         setupParams: String,
     ): Result<String> = runCatching {
         suspendCancellableCoroutine { continuation ->
-            Core.quickSetup(initParams, setupParams) { result ->
-                continuation.resume(result.orEmpty())
+            AppCore.quickSetup(initParams, setupParams) { result ->
+                continuation.resume(result)
             }
         }
     }
 
     fun setEventListener(callback: ((String?) -> Unit)?): Result<Unit> = runCatching {
-        Core.updateEventListener(callback)
+        AppCore.updateEventListener(callback)
     }
 
     suspend fun start(options: VpnOptions, requested: VpnOptions): Boolean = lock.withLock {
@@ -104,7 +104,18 @@ object ServiceController {
             return@withLock false
         }
 
-        Core.startListener()
+        // The Go Core throws here as before; a concord engine that will not start ends the run
+        // the same way a failed service start does, instead of reporting a tunnel nothing serves.
+        val listening = AppCore.startListener()
+        if (listening.isFailure) {
+            GlobalState.log("Unable to start the core listener: ${listening.exceptionOrNull()}")
+            currentBinding.stopIfConnected()
+                .onFailure { error ->
+                    GlobalState.log("Unable to clean up failed background service start: $error")
+                }
+            release()
+            return@withLock false
+        }
         runtime = ServiceRuntime(
             options = options,
             requested = requested,

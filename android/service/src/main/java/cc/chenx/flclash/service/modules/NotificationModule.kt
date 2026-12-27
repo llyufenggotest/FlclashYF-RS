@@ -15,7 +15,7 @@ import cc.chenx.flclash.common.quickIntent
 import cc.chenx.flclash.common.receiveBroadcastFlow
 import cc.chenx.flclash.common.startForeground
 import cc.chenx.flclash.common.toPendingIntent
-import cc.chenx.flclash.core.Core
+import cc.chenx.flclash.core.AppCore
 import cc.chenx.flclash.service.R
 import cc.chenx.flclash.service.ServiceConfig
 import cc.chenx.flclash.service.models.NotificationParams
@@ -41,7 +41,7 @@ private fun NotificationParams.extended(service: Service) =
         service.getString(R.string.stop),
         showStopAction,
         if (networkSpeedNotification) {
-            Core.getSpeedTrafficText(onlyStatisticsProxy)
+            AppCore.getSpeedTrafficText(onlyStatisticsProxy)
         } else {
             service.getString(R.string.connected)
         },

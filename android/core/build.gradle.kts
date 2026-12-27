@@ -84,6 +84,16 @@ if (androidCore != "go" && androidCore != "concord") {
     throw GradleException("build_config.yaml android_core must be go or concord, not $androidCore")
 }
 
+// AppCore reads this to call the Go Core or concord; the callers keep the Go shapes either way.
+android {
+    buildFeatures {
+        buildConfig = true
+    }
+    defaultConfig {
+        buildConfigField("boolean", "CONCORD_CORE", (androidCore == "concord").toString())
+    }
+}
+
 class CargoAbi(
     val triple: String,
     val abi: String,

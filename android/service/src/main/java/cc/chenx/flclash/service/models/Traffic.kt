@@ -1,10 +1,7 @@
 package cc.chenx.flclash.service.models
 
 import cc.chenx.flclash.common.GlobalState
-import cc.chenx.flclash.core.Core
-import com.google.gson.Gson
-
-private val gson = Gson()
+import cc.chenx.flclash.core.AppCore
 
 data class Traffic(
     val up: Long,
@@ -30,9 +27,10 @@ private val Long.formatBytes: String
 val Traffic.speedText: String
     get() = "${up.formatBytes}/s↑  ${down.formatBytes}/s↓"
 
-fun Core.getSpeedTrafficText(onlyStatisticsProxy: Boolean): String {
+fun AppCore.getSpeedTrafficText(onlyStatisticsProxy: Boolean): String {
     return runCatching {
-        gson.fromJson(getTraffic(onlyStatisticsProxy), Traffic::class.java).speedText
+        val (up, down) = traffic(onlyStatisticsProxy)
+        Traffic(up, down).speedText
     }.onFailure { error ->
         GlobalState.log("Unable to read traffic: $error")
     }.getOrDefault("")

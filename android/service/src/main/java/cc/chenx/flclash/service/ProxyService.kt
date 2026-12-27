@@ -4,7 +4,7 @@ import android.app.Service
 import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
-import cc.chenx.flclash.core.Core
+import cc.chenx.flclash.core.AppCore
 import cc.chenx.flclash.service.modules.ServiceModules
 
 class ProxyService : Service(), ManagedService {
@@ -20,7 +20,7 @@ class ProxyService : Service(), ManagedService {
     }
 
     override fun onLowMemory() {
-        Core.forceGC()
+        AppCore.forceGC()
         super.onLowMemory()
     }
 
