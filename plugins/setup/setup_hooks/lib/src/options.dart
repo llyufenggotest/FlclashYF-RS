@@ -4,6 +4,8 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'error.dart';
+
 final _log = Logger('options');
 
 class BuildConfig {
@@ -16,6 +18,9 @@ class BuildConfig {
     required this.outputDir,
     required this.helperDir,
     required this.helperName,
+    this.desktopCore = 'go',
+    this.concordDir = 'concord',
+    this.productName = 'FlClash',
   });
 
   final String tags;
@@ -26,6 +31,14 @@ class BuildConfig {
   final String outputDir;
   final String helperDir;
   final String helperName;
+
+  /// `concord` builds the desktop Core from [concordDir] with `xtask dist`;
+  /// `go` keeps the Go Core from [coreDir]. Android and iOS build the Go Core.
+  final String desktopCore;
+  final String concordDir;
+  final String productName;
+
+  bool get concordDesktop => desktopCore == 'concord';
 
   static const _defaults = BuildConfig(
     tags: 'with_gvisor',
@@ -55,6 +68,17 @@ class BuildConfig {
       outputDir: yaml['output_dir'] as String? ?? _defaults.outputDir,
       helperDir: yaml['helper_dir'] as String? ?? _defaults.helperDir,
       helperName: yaml['helper_name'] as String? ?? _defaults.helperName,
+      desktopCore: _desktopCore(yaml['desktop_core']),
+      concordDir: yaml['concord_dir'] as String? ?? _defaults.concordDir,
+      productName: yaml['product_name'] as String? ?? _defaults.productName,
+    );
+  }
+
+  static String _desktopCore(Object? value) {
+    if (value == null) return _defaults.desktopCore;
+    if (value == 'go' || value == 'concord') return value as String;
+    throw BuildException(
+      'build_config.yaml desktop_core must be go or concord',
     );
   }
 
@@ -67,5 +91,8 @@ class BuildConfig {
     'output_dir': outputDir,
     'helper_dir': helperDir,
     'helper_name': helperName,
+    'desktop_core': desktopCore,
+    'concord_dir': concordDir,
+    'product_name': productName,
   };
 }

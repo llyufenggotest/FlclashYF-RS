@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import 'build_cache.dart';
+import 'concord_builder.dart';
 import 'error.dart';
 import 'fingerprint.dart';
 import 'go_builder.dart';
@@ -49,11 +50,16 @@ class BuildReport {
     required this.inputs,
     required this.outputs,
     required this.rebuilt,
+    this.inputDirectories = const [],
   });
 
   final List<String> inputs;
   final List<String> outputs;
   final bool rebuilt;
+
+  /// Directories whose listing the build read, so a file added there reruns
+  /// the hook.
+  final List<String> inputDirectories;
 
   /// A directory dependency hashes child names, not content, so a deleted
   /// artifact still reruns the hook without rereading the Core.
@@ -76,6 +82,18 @@ Future<BuildReport> buildPlatform(BuildRequest request) async {
     null => const <String>[],
     final dir => collectPackageInputs(dir),
   };
+
+  if (target.isDesktop && config.concordDesktop) {
+    return _buildConcordDesktop(
+      rootDir: rootDir,
+      target: target,
+      config: config,
+      cache: cache,
+      notice: notice,
+      harnessInputs: harnessInputs,
+      stopwatch: stopwatch,
+    );
+  }
 
   final core = await GoBuilder(
     rootDir: rootDir,
@@ -121,6 +139,57 @@ Future<BuildReport> buildPlatform(BuildRequest request) async {
     '${helper.primaryOutput}',
   );
   return _report([core, helper], extraOutputs: [manifestPath]);
+}
+
+/// The concord Core goes where the Go Core went, under the same name, with the
+/// Tailscale library it pins beside it; the Helper still embeds its SHA256.
+Future<BuildReport> _buildConcordDesktop({
+  required String rootDir,
+  required Target target,
+  required BuildConfig config,
+  required BuildCache cache,
+  required BuildNotice notice,
+  required List<String> harnessInputs,
+  required Stopwatch stopwatch,
+}) async {
+  final core = await ConcordBuilder(
+    rootDir: rootDir,
+    config: config,
+  ).build(target);
+  final configFile = p.join(rootDir, 'build_config.yaml');
+  final inputs = <String>{
+    ...core.inputs,
+    ...harnessInputs,
+    if (File(configFile).existsSync()) configFile,
+  };
+  final outputs = <String>{...core.outputs};
+  if (target.hasHelper) {
+    final helper = await RustBuilder(
+      rootDir: rootDir,
+      config: config,
+      cache: cache,
+      notice: notice,
+      harnessInputs: harnessInputs,
+    ).build(target, core.coreSha256);
+    final manifestPath = p.join(
+      rootDir,
+      config.outputDir,
+      target.platformDir,
+      coreManifestName,
+    );
+    writeCoreManifest(path: manifestPath, coreSha256: core.coreSha256);
+    inputs.addAll(helper.inputs);
+    outputs
+      ..addAll(helper.outputs)
+      ..add(manifestPath);
+  }
+  _log.info('Done in ${stopwatch.elapsed}: ${core.corePath}');
+  return BuildReport(
+    inputs: inputs.toList()..sort(),
+    outputs: outputs.toList()..sort(),
+    rebuilt: true,
+    inputDirectories: core.inputDirectories.toList()..sort(),
+  );
 }
 
 BuildReport _report(

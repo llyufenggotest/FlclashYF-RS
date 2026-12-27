@@ -1,0 +1,127 @@
+name: rust-core test package
+
+# Test packages of the concord (Rust) Core migration. Not a release: no tag,
+# no signing secrets, nothing uploaded but workflow artifacts.
+on:
+  push:
+    branches:
+      - rust-core
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.47.7'
+  # crates/tsnet/go/go.mod names this toolchain, and the Tailscale build refuses any other.
+  GO_VERSION: '1.27.5'
+  # Pinned by hash, as upstream FlClash does.
+  CA_BUNDLE: cacert-2026-09-25.pem
+  CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+
+jobs:
+  windows:
+    name: Windows x64 test package
+    runs-on: windows-2022
+    timeout-minutes: 240
+    steps:
+      - name: Enable git long paths
+        run: git config --global core.longpaths true
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Only the concord Core is built on desktop; the Go Core submodules stay unfetched.
+      - name: Fetch the concord submodule
+        shell: bash
+        run: |
+          git submodule update --init --depth 1 concord
+          git -C concord log -1 --format='concord %H %s'
+
+      - name: Fetch CA certificates
+        shell: bash
+        run: |
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
+      # BoringSSL's x86_64 assembly needs NASM; bindgen needs libclang.
+      - name: Install NASM
+        shell: bash
+        run: |
+          choco install nasm --no-progress -y > /dev/null
+          echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
+          echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: rust-core-windows-x64
+          workspaces: |
+            concord
+            services/helper
+            plugins/rust_api/rust
+          cache-directories: .dart_tool/hooks_runner
+
+      # Stable publishes no Windows archive the action can open; master clones the pinned tag.
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: master
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Toolchain versions
+        shell: bash
+        run: |
+          flutter --version
+          go version
+          which gcc && gcc --version | head -1 || echo 'no gcc on PATH'
+          nasm -v
+          (cd concord && rustc -V && cargo -V)
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Build
+        shell: bash
+        run: |
+          echo '{"APP_ENV":"pre","APP_ARCH":"x64"}' > env.json
+          flutter build windows --release --dart-define-from-file=env.json -v
+
+      - name: Check the bundle
+        shell: bash
+        run: |
+          out=build/windows/x64/runner/Release
+          ls -la "$out"
+          for f in FlClash.exe FlClashCore.exe FlClashHelperService.exe manifest.json concord_tsnet.dll; do
+            test -f "$out/$f" || { echo "missing $f"; exit 1; }
+          done
+          sha256sum "$out/FlClashCore.exe" "$out/concord_tsnet.dll"
+          cat "$out/manifest.json"
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $sha = "${{ github.sha }}".Substring(0, 8)
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "dist/FlClashYF-RS-windows-x64-$sha.zip"
+          Get-ChildItem dist
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlClashYF-RS-windows-x64
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 14

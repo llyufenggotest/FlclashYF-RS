@@ -122,6 +122,11 @@ install(PROGRAMS
 install(FILES "${CORE_ARTIFACTS_DIR}/manifest.json"
   DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
+# The concord Core loads the Tailscale library it pins from beside itself.
+install(FILES "${CORE_ARTIFACTS_DIR}/libconcord_tsnet.so"
+  DESTINATION "${CMAKE_INSTALL_PREFIX}"
+  COMPONENT Runtime
+  OPTIONAL)
 
 # Copy the native assets provided by the build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/linux/")

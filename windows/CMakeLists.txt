@@ -126,6 +126,13 @@ install(FILES
   "${CORE_ARTIFACTS_DIR}/manifest.json"
   DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
+# The concord Core loads the Tailscale library it pins from beside itself.
+# OPTIONAL: the hook publishes it during flutter_assemble, after configure,
+# and a Go Core build has none.
+install(FILES "${CORE_ARTIFACTS_DIR}/concord_tsnet.dll"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime
+  OPTIONAL)
 
 # Copy the native assets provided by the build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/windows/")

@@ -119,6 +119,24 @@ class Target {
     _ => throw BuildException('Not an Android target: $this'),
   };
 
+  bool get isDesktop =>
+      goos == 'windows' || goos == 'linux' || goos == 'darwin';
+
+  /// The triple `xtask dist` builds the concord desktop Core for.
+  String get concordTriple {
+    final arch = switch (goarch) {
+      'amd64' => 'x86_64',
+      'arm64' => 'aarch64',
+      _ => throw BuildException('No concord Core for $this'),
+    };
+    return switch (goos) {
+      'windows' => '$arch-pc-windows-msvc',
+      'linux' => '$arch-unknown-linux-gnu',
+      'darwin' => '$arch-apple-darwin',
+      _ => throw BuildException('No concord desktop Core for $this'),
+    };
+  }
+
   String get rustTriple {
     final arch = switch (goarch) {
       'amd64' => 'x86_64',

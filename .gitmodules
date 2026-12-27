@@ -6,3 +6,7 @@
 	path = core/sing-shadowsocks2
 	url = https://github.com/llyufenggotest/sing-shadowsocks2-meta.git
 	branch = flclash-yf
+[submodule "concord"]
+	path = concord
+	url = https://github.com/llyufenggotest/concord-yf.git
+	branch = yf/main
