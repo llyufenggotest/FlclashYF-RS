@@ -6,6 +6,9 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/core.dart';
 import 'package:flutter/foundation.dart';
 
+import 'concord/concord_handler.dart';
+import 'concord/core_client.dart';
+import 'concord/socket_channel.dart';
 import 'desktop/helper_client.dart';
 import 'desktop/launcher.dart';
 import 'desktop/lifecycle.dart';
@@ -128,4 +131,46 @@ class CoreService extends CoreHandlerInterface {
   }
 }
 
-final coreService = system.isDesktop ? CoreService() : null;
+/// Desktop runs the concord (Rust) core. The Go [CoreService] path stays in
+/// the tree, selectable with `--dart-define=FLCLASH_GO_CORE=true`, until the
+/// Rust core has passed on devices.
+const useConcordCore = !bool.fromEnvironment('FLCLASH_GO_CORE');
+
+/// The desktop concord core: the same lifecycle, launchers and helper as the Go
+/// core, with the Core proving its session token over the IPC transport.
+CoreHandlerInterface createConcordDesktopCore() {
+  final address = system.isWindows ? windowsPipeName : unixSocketPath;
+  final lifecycle = DesktopCoreLifecycle(
+    transportFactory: () => IPCCoreTransport(address: address),
+    launcherResolver: HelperLauncherResolver(
+      hasHelper: system.hasHelperService,
+      directLauncher: DirectCoreLauncher(),
+      helperLauncher: HelperLauncher(helperClient),
+      helperReady: () => helperClient.readiness(),
+    ),
+    verifyPeerPid: system.isWindows,
+    authenticateSession: true,
+  );
+  final handler = ConcordCoreHandler(
+    client: CoreClient(SocketFrameChannel(lifecycle.transport)),
+    lifecycle: ConcordLifecycle(
+      start: lifecycle.start,
+      restart: lifecycle.restart,
+      stop: lifecycle.stop,
+      close: lifecycle.close,
+    ),
+  );
+  lifecycle.crashEvents.listen((failure) {
+    coreEventManager.sendEvent(
+      CoreEvent(
+        type: CoreEventType.crash,
+        data: failure.cause?.toString() ?? 'core done',
+      ),
+    );
+  });
+  return handler;
+}
+
+final CoreHandlerInterface? coreService = system.isDesktop
+    ? (useConcordCore ? createConcordDesktopCore() : CoreService())
+    : null;

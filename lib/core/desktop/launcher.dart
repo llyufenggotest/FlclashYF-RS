@@ -42,7 +42,22 @@ final class DirectCoreLauncher implements CoreProcessLauncher {
         commonPrint.log(error, logLevel: LogLevel.warning);
       }
     });
+    await handSessionToken(process, sessionId);
     return DirectCoreLease(sessionId: sessionId, process: process);
+  }
+}
+
+/// The session ID is the concord Core's IPC token: one line on its standard
+/// input, which is then closed, so it never appears in the argument list or the
+/// environment. A Core that does not read it (the Go core) is unaffected.
+Future<void> handSessionToken(Process process, String sessionId) async {
+  try {
+    final stdin = process.stdin;
+    unawaited(stdin.done.catchError((Object _) {}));
+    stdin.writeln(sessionId);
+    await stdin.close();
+  } catch (_) {
+    // A Core that exited before reading it is reported by its exit.
   }
 }
 

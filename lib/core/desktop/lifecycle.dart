@@ -129,6 +129,9 @@ final class DesktopCoreLifecycle implements DesktopCoreLifecycleController {
   final DesktopCoreTimeouts timeouts;
   final String Function() sessionIdFactory;
   final bool verifyPeerPid;
+
+  /// The concord Core proves its session token before it counts as connected.
+  final bool authenticateSession;
   final DesktopCoreTransportBinding _transport;
 
   final StreamController<DesktopCoreState> _stateController =
@@ -159,6 +162,7 @@ final class DesktopCoreLifecycle implements DesktopCoreLifecycleController {
     DesktopCoreTimeouts timeouts = const DesktopCoreTimeouts(),
     String Function()? sessionIdFactory,
     bool verifyPeerPid = false,
+    bool authenticateSession = false,
   }) {
     return DesktopCoreLifecycle._(
       transportFactory: transportFactory,
@@ -166,6 +170,7 @@ final class DesktopCoreLifecycle implements DesktopCoreLifecycleController {
       timeouts: timeouts,
       sessionIdFactory: sessionIdFactory ?? createCoreSessionId,
       verifyPeerPid: verifyPeerPid,
+      authenticateSession: authenticateSession,
       transport: DesktopCoreTransportBinding(transportFactory()),
     );
   }
@@ -176,6 +181,7 @@ final class DesktopCoreLifecycle implements DesktopCoreLifecycleController {
     required this.timeouts,
     required this.sessionIdFactory,
     required this.verifyPeerPid,
+    required this.authenticateSession,
     required DesktopCoreTransportBinding transport,
   }) : _transport = transport {
     _transportSubscription = _transport.events.listen(_handleTransportEvent);
@@ -402,6 +408,9 @@ final class DesktopCoreLifecycle implements DesktopCoreLifecycleController {
       final launcher = await launcherResolver.resolve();
       if (!_wantsRunning) {
         return false;
+      }
+      if (authenticateSession) {
+        _transport.expectSession(sessionId);
       }
       connectionWaiter = _TransportConnectionWaiter(
         _transport.events,

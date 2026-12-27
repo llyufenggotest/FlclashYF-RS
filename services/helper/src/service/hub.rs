@@ -216,15 +216,29 @@ impl VerifiedCore {
         })
     }
 
-    fn spawn(&self, address: &str) -> Result<Child, Error> {
+    fn spawn(&self, address: &str, session_id: &str) -> Result<Child, Error> {
         let mut command = Command::new(&self.path);
         command
             .current_dir(&self.directory)
+            .stdin(Stdio::piped())
             .stderr(Stdio::piped())
             .arg(address);
         #[cfg(target_os = "linux")]
         adopt_core_owner(&mut command)?;
-        command.spawn()
+        let mut child = command.spawn()?;
+        hand_over_session(&mut child, session_id);
+        Ok(child)
+    }
+}
+
+/// The session ID is the concord Core's IPC token: one line on its standard
+/// input, which is then closed, so it never appears in the argument list or the
+/// environment. A Core that exits before reading it is reported by its exit.
+fn hand_over_session(child: &mut Child, session_id: &str) {
+    use std::io::Write as _;
+
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = writeln!(stdin, "{session_id}");
     }
 }
 
@@ -462,7 +476,7 @@ fn start(start_params: StartParams) -> warp::reply::Response {
         return error_response("invalidRequest", error.to_string(), StatusCode::BAD_REQUEST);
     }
 
-    match core.spawn(&start_params.address) {
+    match core.spawn(&start_params.address, &start_params.session_id) {
         Ok(mut child) => {
             let process_id = child.id();
             if let Some(stderr) = child.stderr.take() {
