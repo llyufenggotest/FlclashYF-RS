@@ -125,3 +125,124 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
           retention-days: 14
+
+  android:
+    name: Android arm64-v8a test package
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      # No keystore secret in this repository: the test APK is signed with the runner's debug key,
+      # so it installs beside nothing and must not be taken for a release build.
+      FLCLASHYF_TEST_DEBUG_SIGNING: '1'
+    steps:
+      # concord + tsnet + rust_api + Gradle outgrow the runner's free space otherwise.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+          df -h /
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The Android Core is concord (build_config.yaml android_core: concord); the Go Core
+      # submodules stay unfetched.
+      - name: Fetch the concord submodule
+        run: |
+          git submodule update --init --depth 1 concord
+          git -C concord log -1 --format='concord %H %s'
+
+      - name: Fetch CA certificates
+        run: |
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
+
+      - name: Setup NDK
+        uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r30
+          add-to-path: true
+          link-to-sdk: true
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: rust-core-android-arm64
+          workspaces: |
+            concord
+            android/core/jni
+            plugins/rust_api/rust
+          cache-directories: .dart_tool/hooks_runner
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Toolchain versions
+        run: |
+          flutter --version
+          go version
+          java -version
+          (cd concord && rustc -V && cargo -V)
+          ls "$ANDROID_HOME/ndk" || true
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Build
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          echo '{"APP_ENV":"pre"}' > env.json
+          flutter build apk --release --target-platform android-arm64 --split-per-abi \
+            --dart-define-from-file=env.json -v
+
+      - name: Check the APK
+        run: |
+          apk=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          test -f "$apk" || { ls -la build/app/outputs/flutter-apk || true; echo "missing $apk"; exit 1; }
+          unzip -l "$apk" | grep 'lib/' | tee apk-libs.txt
+          for f in libconcord.so libcore_jni.so librust_api.so libapp.so libflutter.so; do
+            grep -q "lib/arm64-v8a/$f" apk-libs.txt || { echo "missing lib/arm64-v8a/$f"; exit 1; }
+          done
+          if grep -qE 'lib/arm64-v8a/(libclash|libcore)\.so' apk-libs.txt; then
+            echo 'the Go Core is still packaged'; exit 1
+          fi
+          grep -q 'lib/arm64-v8a/libconcord_tsnet.so' apk-libs.txt || echo '::warning::libconcord_tsnet.so (Tailscale) is not packaged'
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs "$apk" | grep -v 'SHA-1'
+          sha256sum "$apk"
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            "dist/FlClashYF-RS-android-arm64-v8a-${GITHUB_SHA::8}-debugsigned.apk"
+          ls -la dist
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlClashYF-RS-android-arm64-v8a
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 14

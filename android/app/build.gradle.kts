@@ -28,6 +28,11 @@ val releaseBuildRequested = gradle.startParameter.taskNames.any {
     it.contains("Release", ignoreCase = true)
 }
 
+// Test packages only (.github/workflows/rust-core-test.yaml): with no keystore, a release build
+// may be signed with the debug key when FLCLASHYF_TEST_DEBUG_SIGNING=1. Without the variable a
+// release build still requires the repository key, and the key still wins whenever it is present.
+val testDebugSigning = System.getenv("FLCLASHYF_TEST_DEBUG_SIGNING") == "1"
+
 android {
     namespace = "cc.chenx.flclash"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -72,7 +77,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            if (!hasReleaseSigning && releaseBuildRequested) {
+            if (!hasReleaseSigning && releaseBuildRequested && !testDebugSigning) {
                 throw GradleException(
                     "Release signing is required for cc.llyufeng.flclash.dev; " +
                         "provide the repository keystore and signing properties."
@@ -80,6 +85,8 @@ android {
             }
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
+            } else if (testDebugSigning) {
+                signingConfig = signingConfigs.getByName("debug")
             }
 
             proguardFiles(
