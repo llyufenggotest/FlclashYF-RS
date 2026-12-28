@@ -82,8 +82,29 @@ void main() {
     expect(await handler.isInit, isTrue);
   });
 
+  test('with no profile (an empty config.yaml) setupConfig asks for the '
+      'built-in default and succeeds, as the Go core did', () async {
+    File(p.join(home.path, 'config.yaml')).writeAsStringSync('');
+    answers['config.apply'] = (_) => {'warnings': <Object?>[]};
+    answers['events.watch'] = (_) => {'sub': 1};
+    final error = await handler.setupConfig(
+      const SetupParams(selectedMap: {}, testUrl: 'u'),
+    );
+    expect(error, isEmpty);
+    expect(channel.lastCall('config.apply')['params'], {
+      'source': {
+        'fallback': {
+          'reason': 'no profile is selected',
+          'selection': <String, String>{},
+          'options': {'testUrl': 'u'},
+        },
+      },
+    });
+  });
+
   test('setupConfig applies config.yaml in the home with the selection and '
       'test URL', () async {
+    File(p.join(home.path, 'config.yaml')).writeAsStringSync('mode: rule\n');
     answers['config.apply'] = (_) => {'warnings': <Object?>[]};
     answers['events.watch'] = (_) => {'sub': 1};
     final error = await handler.setupConfig(
@@ -106,6 +127,7 @@ void main() {
 
   test('a rejected apply comes back as its message, as the Go core '
       'answered', () async {
+    File(p.join(home.path, 'config.yaml')).writeAsStringSync('mode: x\n');
     answers['config.apply'] = (_) => throw _CoreError({
       'code': -32000,
       'message': 'proxies[0]: unknown type',

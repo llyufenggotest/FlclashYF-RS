@@ -146,6 +146,12 @@ class ConcordCoreHandler extends CoreHandlerInterface {
     }
   }
 
+  static Future<bool> _isBlank(String path) async {
+    final file = File(path);
+    if (!await file.exists()) return true;
+    return (await file.readAsString()).trim().isEmpty;
+  }
+
   void _emit(List<CoreEvent> events) {
     if (events.isNotEmpty) {
       coreEventManager.sendEvents(events);
@@ -246,25 +252,38 @@ class ConcordCoreHandler extends CoreHandlerInterface {
 
   @override
   Future<String> setupConfig(SetupParams setupParams) async {
+    // The app writes the profile it built to config.yaml in the home, which is
+    // where the Go core read it from too.
+    final path = p.join(_homeDir, 'config.yaml');
+    final setup = {
+      'selection': setupParams.selectedMap,
+      'options': {'testUrl': setupParams.testUrl},
+    };
+    // With no profile selected the app writes an empty config.yaml. The Go
+    // core parsed that as the built-in default and answered success; concord
+    // rejects an empty profile ("the profile is empty"), so ask for its
+    // built-in default directly.
+    final source = await _isBlank(path)
+        ? {
+            'fallback': {'reason': 'no profile is selected', ...setup},
+          }
+        : {
+            'whole': {'path': path, ...setup},
+          };
     final error = await _message(() async {
       final result = await _call(
         'config.apply',
         (r) => ConfigApplyResult.fromJson(_map(r)),
-        params: {
-          'source': {
-            'whole': {
-              // The app writes the profile it built to config.yaml in the
-              // home, which is where the Go core read it from too.
-              'path': p.join(_homeDir, 'config.yaml'),
-              'selection': setupParams.selectedMap,
-              'options': {'testUrl': setupParams.testUrl},
-            },
-          },
-        },
+        params: {'source': source},
       );
       for (final warning in result.warnings) {
+        final where = [
+          warning.path,
+          ?warning.key,
+        ].where((part) => part.isNotEmpty).join(' ');
         commonPrint.log(
-          'Core config warning: ${warning.message}',
+          'Core config warning: ${warning.message}'
+          '${where.isEmpty ? '' : ' ($where)'}',
           logLevel: LogLevel.warning,
         );
       }
