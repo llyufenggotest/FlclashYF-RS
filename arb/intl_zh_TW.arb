@@ -144,7 +144,7 @@
   "project": "專案",
   "core": "核心",
   "tabAnimation": "分頁動畫",
-  "desc": "以 mihomo 為基礎的多平台代理用戶端，簡單易用，開放原始碼且無廣告。",
+  "desc": "以 concord 核心為基礎的多平台代理用戶端，簡單易用，開放原始碼且無廣告。",
   "startVpn": "正在啟動 VPN…",
   "stopVpn": "正在停止 VPN…",
   "compatible": "相容模式",

@@ -343,7 +343,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "deleteMultipTip": m3,
     "deleteTip": m4,
     "desc": MessageLookupByLibrary.simpleMessage(
-      "以 mihomo 為基礎的多平台代理用戶端，簡單易用，開放原始碼且無廣告。",
+      "以 concord 核心為基礎的多平台代理用戶端，簡單易用，開放原始碼且無廣告。",
     ),
     "descending": MessageLookupByLibrary.simpleMessage("遞減"),
     "destination": MessageLookupByLibrary.simpleMessage("目標位址"),

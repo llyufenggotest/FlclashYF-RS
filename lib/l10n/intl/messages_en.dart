@@ -457,7 +457,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "deleteMultipTip": m3,
     "deleteTip": m4,
     "desc": MessageLookupByLibrary.simpleMessage(
-      "A multi-platform proxy client based on mihomo, simple and easy to use, open-source and ad-free.",
+      "A multi-platform proxy client based on the concord core, simple and easy to use, open-source and ad-free.",
     ),
     "descending": MessageLookupByLibrary.simpleMessage("Descending"),
     "destination": MessageLookupByLibrary.simpleMessage("Destination"),

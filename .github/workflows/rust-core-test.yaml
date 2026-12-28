@@ -93,6 +93,14 @@ jobs:
       - name: Get Flutter dependencies
         run: flutter pub get
 
+      # setup.dart packs these; `flutter build` alone ships no Geo databases, and a profile
+      # with GEOIP/GEOSITE rules then makes the core fetch them from GitHub on first apply.
+      - name: Pack Geo databases
+        shell: bash
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" tool/fetch_geodata.py
+
       - name: Build
         shell: bash
         run: |
@@ -108,6 +116,11 @@ jobs:
             test -f "$out/$f" || { echo "missing $f"; exit 1; }
           done
           sha256sum "$out/FlClashCore.exe" "$out/concord_tsnet.dll"
+          geo="$out/data/flutter_assets/assets/data"
+          ls -la "$geo"
+          for f in geo-manifest.json BundleMRS.7z; do
+            test -f "$geo/$f" || { echo "missing Geo asset $f"; exit 1; }
+          done
           cat "$out/manifest.json"
 
       - name: Package
@@ -208,6 +221,14 @@ jobs:
       - name: Get Flutter dependencies
         run: flutter pub get
 
+      # setup.dart packs these; `flutter build` alone ships no Geo databases, and a profile
+      # with GEOIP/GEOSITE rules then makes the core fetch them from GitHub on first apply.
+      - name: Pack Geo databases
+        shell: bash
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" tool/fetch_geodata.py
+
       - name: Build
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
@@ -221,6 +242,10 @@ jobs:
           apk=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           test -f "$apk" || { ls -la build/app/outputs/flutter-apk || true; echo "missing $apk"; exit 1; }
           unzip -l "$apk" | grep 'lib/' | tee apk-libs.txt
+          unzip -l "$apk" | grep 'assets/flutter_assets/assets/data/' | tee apk-geo.txt
+          for f in geo-manifest.json BundleMRS.7z GeoIP.metadb GeoSite.dat GeoIP.dat ASN.mmdb; do
+            grep -q "assets/data/$f" apk-geo.txt || { echo "missing Geo asset $f"; exit 1; }
+          done
           for f in libconcord.so libcore_jni.so librust_api.so libapp.so libflutter.so; do
             grep -q "lib/arm64-v8a/$f" apk-libs.txt || { echo "missing lib/arm64-v8a/$f"; exit 1; }
           done

@@ -99,8 +99,8 @@ class AboutView extends ConsumerWidget {
               _buildLinkItem(
                 icon: Symbols.memory,
                 title: appLocalizations.core,
-                url: 'https://github.com/chenx-dust/mihomo/tree/FlClash',
-                label: 'Github: chenx-dust/mihomo',
+                url: 'https://github.com/llyufenggotest/concord-yf',
+                label: 'Github: llyufenggotest/concord-yf',
               ),
             ],
           ),
@@ -209,7 +209,7 @@ class _AboutHeroState extends ConsumerState<_AboutHero> {
               ),
               if (_coreVersion case final coreVersion?)
                 _Pill(
-                  label: 'mihomo $coreVersion',
+                  label: 'concord $coreVersion',
                   color: colorScheme.secondaryContainer,
                   foregroundColor: colorScheme.onSecondaryContainer,
                 ),
