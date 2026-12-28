@@ -115,13 +115,37 @@ jobs:
           py=$(command -v python3 || command -v python)
           "$py" tool/fetch_geodata.py
 
-      - name: Build
+      # Flutter runs the native build hook with a filtered environment that drops
+      # OIX_DNS_AUTH_SEED, so hand it to cargo through the user config's [env] table
+      # (found via the allowlisted USERPROFILE). Removed again right after the build.
+      - name: Give cargo the Oix DNS-Auth seed
         shell: bash
         env:
           OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
         run: |
+          py=$(command -v python3 || command -v python)
+          "$py" -c "import os,pathlib; d=pathlib.Path(os.environ['USERPROFILE'],'.cargo'); d.mkdir(exist_ok=True); f=d/'config.toml'; old=f.read_text() if f.exists() else ''; assert '[env]' not in old; f.write_text(old+'\n[env]\nOIX_DNS_AUTH_SEED = \"'+os.environ['OIX_DNS_AUTH_SEED'].strip()+'\"\n')"
+
+      - name: Build
+        shell: bash
+        run: |
           echo '{"APP_ENV":"pre","APP_ARCH":"x64"}' > env.json
           flutter build windows --release --dart-define-from-file=env.json -v
+
+      - name: Remove the seed from the cargo config
+        if: always()
+        shell: bash
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" -c "import os,pathlib,re; f=pathlib.Path(os.environ['USERPROFILE'],'.cargo','config.toml'); f.exists() and f.write_text(re.sub(r'\n\[env\]\nOIX_DNS_AUTH_SEED = \"[^\"]*\"\n','',f.read_text()))"
+
+      - name: Check the core embeds the Oix seed
+        shell: bash
+        env:
+          OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" -c "import os,sys; s=os.environ['OIX_DNS_AUTH_SEED'].strip().encode(); ok=s in open('build/windows/x64/runner/Release/FlClashCore.exe','rb').read(); print('seed embedded:', ok); sys.exit(0 if ok else 'FlClashCore.exe was built without the Oix DNS-Auth seed')"
 
       - name: Check the bundle
         shell: bash
@@ -269,6 +293,8 @@ jobs:
             --dart-define-from-file=env.json -v
 
       - name: Check the APK
+        env:
+          OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
         run: |
           apk=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           test -f "$apk" || { ls -la build/app/outputs/flutter-apk || true; echo "missing $apk"; exit 1; }
@@ -280,6 +306,7 @@ jobs:
           for f in libconcord.so libcore_jni.so librust_api.so libapp.so libflutter.so; do
             grep -q "lib/arm64-v8a/$f" apk-libs.txt || { echo "missing lib/arm64-v8a/$f"; exit 1; }
           done
+          APK="$apk" python3 -c "import os,sys,zipfile; s=os.environ['OIX_DNS_AUTH_SEED'].strip().encode(); ok=s in zipfile.ZipFile(os.environ['APK']).read('lib/arm64-v8a/libconcord.so'); print('seed embedded:', ok); sys.exit(0 if ok else 'libconcord.so was built without the Oix DNS-Auth seed')"
           if grep -qE 'lib/arm64-v8a/(libclash|libcore)\.so' apk-libs.txt; then
             echo 'the Go Core is still packaged'; exit 1
           fi
