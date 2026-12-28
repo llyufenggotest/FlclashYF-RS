@@ -379,6 +379,8 @@ class ConcordCoreHandler extends CoreHandlerInterface {
       (r) => _map(r)['config'],
       params: {
         'profile': {'path': p.join(_homeDir, 'profiles', '$profileId.yaml')},
+        // The app rebuilds config.yaml from this answer, nodes and groups included.
+        'full': true,
       },
     );
     if (config is! Map) {

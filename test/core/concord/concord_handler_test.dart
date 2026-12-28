@@ -245,6 +245,7 @@ void main() {
     expect(await handler.getProfileConfig(3), {'mode': 'rule'});
     expect(channel.lastCall('profile.inspect')['params'], {
       'profile': {'path': p.join(home.path, 'profiles', '3.yaml')},
+      'full': true,
     });
   });
 
