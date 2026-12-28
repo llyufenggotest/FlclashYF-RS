@@ -136,7 +136,9 @@ class ConcordCoreHandler extends CoreHandlerInterface {
     final file = File(p.join(_homeDir, name));
     await file.writeAsString(text, flush: true);
     try {
-      return await call(name);
+      // Absolute: a core that is not elevated opens these paths as given,
+      // relative to its working directory rather than its home.
+      return await call(file.path);
     } finally {
       try {
         await file.delete();
@@ -253,7 +255,7 @@ class ConcordCoreHandler extends CoreHandlerInterface {
             'whole': {
               // The app writes the profile it built to config.yaml in the
               // home, which is where the Go core read it from too.
-              'path': 'config.yaml',
+              'path': p.join(_homeDir, 'config.yaml'),
               'selection': setupParams.selectedMap,
               'options': {'testUrl': setupParams.testUrl},
             },
@@ -357,7 +359,7 @@ class ConcordCoreHandler extends CoreHandlerInterface {
       'profile.inspect',
       (r) => _map(r)['config'],
       params: {
-        'profile': {'path': 'profiles/$profileId.yaml'},
+        'profile': {'path': p.join(_homeDir, 'profiles', '$profileId.yaml')},
       },
     );
     if (config is! Map) {

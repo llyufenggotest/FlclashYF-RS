@@ -96,7 +96,7 @@ void main() {
     expect(channel.lastCall('config.apply')['params'], {
       'source': {
         'whole': {
-          'path': 'config.yaml',
+          'path': p.join(home.path, 'config.yaml'),
           'selection': {'Proxy': 'HK-1'},
           'options': {'testUrl': 'https://www.gstatic.com/generate_204'},
         },
@@ -211,6 +211,21 @@ void main() {
     });
   });
 
+  test('getProfileConfig inspects the absolute profile path', () async {
+    answers['profile.inspect'] = (params) => {
+      'config': {'mode': 'rule'},
+      'digest': '',
+      'matchRules': <Object?>[],
+      'proxies': 0,
+      'proxyGroups': 0,
+      'rules': 0,
+    };
+    expect(await handler.getProfileConfig(3), {'mode': 'rule'});
+    expect(channel.lastCall('profile.inspect')['params'], {
+      'profile': {'path': p.join(home.path, 'profiles', '3.yaml')},
+    });
+  });
+
   test('a delay failure reads -1, as the Go core reported it', () async {
     answers['delay.test'] = (_) => {'name': 'HK-1', 'url': 'u', 'value': -2};
     final delay = await handler.asyncTestDelay('u', 'HK-1');
@@ -227,7 +242,11 @@ void main() {
     String? seen;
     answers['config.validate'] = (params) {
       final path = (params['profile'] as Map)['path'] as String;
-      seen = File(p.join(home.path, path)).readAsStringSync();
+      // The core opens the path as given, so it must be absolute and inside
+      // the home (a relative one failed on device: "open .yf-inline-…").
+      expect(p.isAbsolute(path), isTrue);
+      expect(p.isWithin(home.path, path), isTrue);
+      seen = File(path).readAsStringSync();
       return {
         'issues': [
           {'message': 'bad key'},
