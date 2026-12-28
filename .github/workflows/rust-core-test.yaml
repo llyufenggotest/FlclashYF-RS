@@ -35,6 +35,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # The Oix DNS-Auth seed is compiled into the core (option_env! in concord's
+      # crates/proxy/src/oix_dns_auth.rs). Without it every Oix Snell node fails to dial,
+      # so a package must not be built at all.
+      - name: Check the Oix DNS-Auth seed
+        shell: bash
+        env:
+          OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" -c "import base64,os,sys; s=os.environ.get('OIX_DNS_AUTH_SEED','').strip(); ok=False
+          try: ok=len(base64.b64decode(s, validate=True))==32
+          except Exception: pass
+          sys.exit(0 if ok else 'OIX_DNS_AUTH_SEED secret is missing or not base64 of 32 bytes')"
+
       # Only the concord Core is built on desktop; the Go Core submodules stay unfetched.
       - name: Fetch the concord submodule
         shell: bash
@@ -103,6 +117,8 @@ jobs:
 
       - name: Build
         shell: bash
+        env:
+          OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
         run: |
           echo '{"APP_ENV":"pre","APP_ARCH":"x64"}' > env.json
           flutter build windows --release --dart-define-from-file=env.json -v
@@ -156,6 +172,20 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v4
+
+      # The Oix DNS-Auth seed is compiled into the core (option_env! in concord's
+      # crates/proxy/src/oix_dns_auth.rs). Without it every Oix Snell node fails to dial,
+      # so a package must not be built at all.
+      - name: Check the Oix DNS-Auth seed
+        shell: bash
+        env:
+          OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" -c "import base64,os,sys; s=os.environ.get('OIX_DNS_AUTH_SEED','').strip(); ok=False
+          try: ok=len(base64.b64decode(s, validate=True))==32
+          except Exception: pass
+          sys.exit(0 if ok else 'OIX_DNS_AUTH_SEED secret is missing or not base64 of 32 bytes')"
 
       # The Android Core is concord (build_config.yaml android_core: concord); the Go Core
       # submodules stay unfetched.
@@ -232,6 +262,7 @@ jobs:
       - name: Build
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
         run: |
           echo '{"APP_ENV":"pre"}' > env.json
           flutter build apk --release --target-platform android-arm64 --split-per-abi \
