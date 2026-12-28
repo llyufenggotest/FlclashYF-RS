@@ -6,6 +6,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import 'concord/android_core.dart';
 import 'desktop/model.dart';
 import 'interface.dart';
 import 'method.dart';
@@ -175,4 +176,20 @@ class CoreLib extends CoreHandlerInterface {
   }
 }
 
-CoreLib? get coreLib => system.isMobile ? CoreLib() : null;
+CoreHandlerInterface? _androidConcordCore;
+
+/// The mobile Core. An Android APK built with `android_core: concord` carries
+/// libconcord.so and no Go core, so Dart talks to concord over its FFI session;
+/// a Go build (and iOS) keeps the Go [CoreLib].
+CoreHandlerInterface? get coreLib {
+  if (!system.isMobile) {
+    return null;
+  }
+  if (system.isAndroid && androidHasConcordCore()) {
+    return _androidConcordCore ??= AndroidConcordCore(
+      service!,
+      sharedState: () => globalState.container.read(sharedStateProvider),
+    );
+  }
+  return CoreLib();
+}

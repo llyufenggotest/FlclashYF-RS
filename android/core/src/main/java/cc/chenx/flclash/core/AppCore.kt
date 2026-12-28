@@ -23,6 +23,16 @@ object AppCore {
         if (isConcord) ConcordCore.forceGC() else Core.forceGC()
     }
 
+    /** Loads the concord Core (JNI_OnLoad starts it) before Dart opens its FFI session. */
+    fun load() {
+        if (isConcord) ConcordCore.load()
+    }
+
+    /** Ends the FFI session Dart opened, when its engine goes away without closing it. */
+    fun closeSession(session: Long) {
+        if (isConcord && session != 0L) NativeCore.close(session)
+    }
+
     fun startTun(
         fd: Int,
         protect: (Int) -> Boolean,

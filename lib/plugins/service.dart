@@ -123,6 +123,21 @@ class Service {
     return await methodChannel.invokeMethod<String>('init') ?? '';
   }
 
+  /// Tells the platform which concord session Dart owns (0 for none), so it
+  /// ends with the engine.
+  void attachSession(int session) {
+    unawaited(
+      methodChannel.invokeMethod<void>('session', session).catchError((
+        Object error,
+      ) {
+        commonPrint.log(
+          'Unable to report the Core session: $error',
+          logLevel: LogLevel.debug,
+        );
+      }),
+    );
+  }
+
   Future<String> syncState(SharedState state) async {
     return await methodChannel.invokeMethod<String>(
           'syncState',

@@ -5,6 +5,7 @@ import cc.chenx.flclash.ServiceState
 import cc.chenx.flclash.RunState
 import cc.chenx.flclash.invokeMethodOnMainThread
 import cc.chenx.flclash.common.Components
+import cc.chenx.flclash.core.AppCore
 import cc.chenx.flclash.models.SharedState
 import com.google.gson.Gson
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -21,6 +22,9 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var scope: CoroutineScope
     private val gson = Gson()
     private var commandCount = 0
+
+    @Volatile
+    private var dartSession = 0L
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -42,6 +46,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         channel.setMethodCallHandler(null)
         scope.cancel()
         ServiceController.setEventListener(null)
+        closeDartSession()
     }
 
     override fun onMethodCall(call: MethodCall, rawResult: MethodChannel.Result) {
@@ -51,6 +56,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         val result = MainThreadResult(rawResult)
         when (call.method) {
             "init" -> initialize(result)
+            "session" -> attachSession(call, result)
             "shutdown" -> shutdown(result)
             "invokeMethod" -> invokeMethod(call, result)
             "getRunTime" -> getRunTime(result)
@@ -65,9 +71,29 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
 
     private fun initialize(result: MethodChannel.Result) {
+        if (AppCore.isConcord) {
+            // Off the platform thread: loading starts the concord Core.
+            scope.launch {
+                runCatching { AppCore.load() }
+                    .onSuccess { result.success("") }
+                    .onFailure { error -> result.success(error.message.orEmpty()) }
+            }
+            return
+        }
         ServiceController.setEventListener(::sendEvent)
             .onSuccess { result.success("") }
             .onFailure { error -> result.success(error.message.orEmpty()) }
+    }
+
+    private fun attachSession(call: MethodCall, result: MethodChannel.Result) {
+        dartSession = (call.arguments as? Number)?.toLong() ?: 0L
+        result.success(null)
+    }
+
+    private fun closeDartSession() {
+        val session = dartSession
+        dartSession = 0L
+        AppCore.closeSession(session)
     }
 
     private fun shutdown(result: MethodChannel.Result) {
