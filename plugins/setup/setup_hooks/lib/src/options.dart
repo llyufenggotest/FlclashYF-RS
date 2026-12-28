@@ -19,6 +19,7 @@ class BuildConfig {
     required this.helperDir,
     required this.helperName,
     this.desktopCore = 'go',
+    this.androidCore = 'go',
     this.concordDir = 'concord',
     this.productName = 'FlClash',
   });
@@ -35,10 +36,16 @@ class BuildConfig {
   /// `concord` builds the desktop Core from [concordDir] with `xtask dist`;
   /// `go` keeps the Go Core from [coreDir]. Android and iOS build the Go Core.
   final String desktopCore;
+
+  /// `concord` leaves the Android Core to the :core Gradle cargoCore task
+  /// (libconcord.so + libcore_jni.so), so the hook builds no Go libclash.so;
+  /// `go` keeps the Go Core.
+  final String androidCore;
   final String concordDir;
   final String productName;
 
   bool get concordDesktop => desktopCore == 'concord';
+  bool get concordAndroid => androidCore == 'concord';
 
   static const _defaults = BuildConfig(
     tags: 'with_gvisor',
@@ -68,18 +75,17 @@ class BuildConfig {
       outputDir: yaml['output_dir'] as String? ?? _defaults.outputDir,
       helperDir: yaml['helper_dir'] as String? ?? _defaults.helperDir,
       helperName: yaml['helper_name'] as String? ?? _defaults.helperName,
-      desktopCore: _desktopCore(yaml['desktop_core']),
+      desktopCore: _core(yaml['desktop_core'], 'desktop_core'),
+      androidCore: _core(yaml['android_core'], 'android_core'),
       concordDir: yaml['concord_dir'] as String? ?? _defaults.concordDir,
       productName: yaml['product_name'] as String? ?? _defaults.productName,
     );
   }
 
-  static String _desktopCore(Object? value) {
-    if (value == null) return _defaults.desktopCore;
+  static String _core(Object? value, String key) {
+    if (value == null) return 'go';
     if (value == 'go' || value == 'concord') return value as String;
-    throw BuildException(
-      'build_config.yaml desktop_core must be go or concord',
-    );
+    throw BuildException('build_config.yaml $key must be go or concord');
   }
 
   Map<String, String> toFingerprintMap() => {
@@ -92,6 +98,7 @@ class BuildConfig {
     'helper_dir': helperDir,
     'helper_name': helperName,
     'desktop_core': desktopCore,
+    'android_core': androidCore,
     'concord_dir': concordDir,
     'product_name': productName,
   };

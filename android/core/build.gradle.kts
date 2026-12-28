@@ -32,13 +32,6 @@ android {
         }
     }
 
-    externalNativeBuild {
-        cmake {
-            path("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -91,6 +84,18 @@ android {
     }
     defaultConfig {
         buildConfigField("boolean", "CONCORD_CORE", (androidCore == "concord").toString())
+    }
+}
+
+// The Go Core's JNI wrapper (libcore.so) links the hook's libclash.so; a concord build has neither.
+if (androidCore == "go") {
+    android {
+        externalNativeBuild {
+            cmake {
+                path("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
     }
 }
 
@@ -360,6 +365,9 @@ tasks.matching { nativeTaskPattern.containsMatchIn(it.name) }.configureEach {
 }
 
 gradle.taskGraph.whenReady {
+    if (androidCore != "go") {
+        return@whenReady
+    }
     val nativeTask =
         allTasks.firstOrNull {
             it.path.startsWith("${project.path}:") && nativeTaskPattern.containsMatchIn(it.name)

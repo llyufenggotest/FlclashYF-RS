@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
+import 'package:setup_hooks/src/build.dart';
 import 'package:setup_hooks/src/concord_builder.dart';
 import 'package:setup_hooks/src/error.dart';
 import 'package:setup_hooks/src/options.dart';
@@ -210,6 +211,48 @@ void main() {
       expect(
         () => BuildConfig.load(rootDir: root.path),
         throwsA(isA<BuildException>()),
+      );
+    });
+
+    test('reads android_core and keeps Go as the default', () {
+      expect(BuildConfig.load(rootDir: root.path).concordAndroid, isFalse);
+      File(
+        p.join(root.path, 'build_config.yaml'),
+      ).writeAsStringSync('android_core: concord\n');
+      final loaded = BuildConfig.load(rootDir: root.path);
+      expect(loaded.concordAndroid, isTrue);
+      expect(loaded.concordDesktop, isFalse);
+      expect(loaded.toFingerprintMap()['android_core'], 'concord');
+      File(
+        p.join(root.path, 'build_config.yaml'),
+      ).writeAsStringSync('android_core: rust\n');
+      expect(
+        () => BuildConfig.load(rootDir: root.path),
+        throwsA(isA<BuildException>()),
+      );
+    });
+  });
+
+  group('buildPlatform android_core: concord', () {
+    test('builds no Go Core and depends on build_config.yaml', () async {
+      final configFile = p.join(root.path, 'build_config.yaml');
+      File(configFile).writeAsStringSync('android_core: concord\n');
+      final report = await buildPlatform(
+        BuildRequest(
+          rootDir: root.path,
+          target: Target.androidArm64,
+          androidToolchain: const AndroidToolchain(
+            clangDirectory: 'ndk',
+            apiLevel: 24,
+          ),
+        ),
+      );
+      expect(report.outputs, isEmpty);
+      expect(report.rebuilt, isFalse);
+      expect(report.inputs, [configFile]);
+      expect(
+        Directory(p.join(root.path, 'android')).existsSync(),
+        isFalse,
       );
     });
   });

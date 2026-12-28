@@ -8,5 +8,7 @@ helper_dir: services/helper
 helper_name: FlClashHelperService
 # Desktop Core: concord (Rust, from the concord submodule) or go (core/).
 desktop_core: concord
+# Android Core: concord (:core cargoCore builds libconcord + libcore_jni) or go (hook builds libclash).
+android_core: concord
 concord_dir: concord
 product_name: FlClash

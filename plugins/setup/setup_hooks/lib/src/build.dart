@@ -83,6 +83,20 @@ Future<BuildReport> buildPlatform(BuildRequest request) async {
     final dir => collectPackageInputs(dir),
   };
 
+  if (target.goos == 'android' && config.concordAndroid) {
+    // :core's cargoCore task builds libconcord.so and libcore_jni.so.
+    final configFile = p.join(rootDir, 'build_config.yaml');
+    _log.info('android_core: concord, no Go Core for $target');
+    return BuildReport(
+      inputs: [
+        ...harnessInputs,
+        if (File(configFile).existsSync()) configFile,
+      ]..sort(),
+      outputs: const [],
+      rebuilt: false,
+    );
+  }
+
   if (target.isDesktop && config.concordDesktop) {
     return _buildConcordDesktop(
       rootDir: rootDir,
