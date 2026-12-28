@@ -118,7 +118,7 @@ jobs:
           sha256sum "$out/FlClashCore.exe" "$out/concord_tsnet.dll"
           geo="$out/data/flutter_assets/assets/data"
           ls -la "$geo"
-          for f in geo-manifest.json BundleMRS.7z; do
+          for f in geo-manifest.json GeoIP.metadb.xz GeoSite.dat.xz ASN.mmdb.xz; do
             test -f "$geo/$f" || { echo "missing Geo asset $f"; exit 1; }
           done
           cat "$out/manifest.json"
@@ -243,7 +243,7 @@ jobs:
           test -f "$apk" || { ls -la build/app/outputs/flutter-apk || true; echo "missing $apk"; exit 1; }
           unzip -l "$apk" | grep 'lib/' | tee apk-libs.txt
           unzip -l "$apk" | grep 'assets/flutter_assets/assets/data/' | tee apk-geo.txt
-          for f in geo-manifest.json BundleMRS.7z GeoIP.metadb GeoSite.dat GeoIP.dat ASN.mmdb; do
+          for f in geo-manifest.json GeoIP.metadb.xz GeoSite.dat.xz ASN.mmdb.xz; do
             grep -q "assets/data/$f" apk-geo.txt || { echo "missing Geo asset $f"; exit 1; }
           done
           for f in libconcord.so libcore_jni.so librust_api.so libapp.so libflutter.so; do

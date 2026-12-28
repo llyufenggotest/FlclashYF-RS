@@ -12,14 +12,14 @@ import time
 import urllib.request
 
 BASE = "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/"
+# Only what concord reads (crates/rules/src/geo GeoFile::ALL); GEOIP rules use the MMDB, and
+# GeoIP.dat and BundleMRS.7z are never opened by this core.
 SOURCES = [
-    ("BundleMRS.7z", "BundleMRS.7z"),
     ("GeoIP.metadb", "geoip.metadb"),
     ("ASN.mmdb", "GeoLite2-ASN.mmdb"),
-    ("GeoIP.dat", "geoip.dat"),
     ("GeoSite.dat", "geosite.dat"),
 ]
-UNPACKED = {"BundleMRS.7z"}
+UNPACKED = set()
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "assets", "data")
 
@@ -46,6 +46,7 @@ def main():
             raise SystemExit(f"{name}: only {len(raw)} bytes")
         digest = hashlib.sha256(raw).hexdigest()
         for stale in (name, f"{name}.xz", f"{name}.zlib"):
+            # (kept per name; the dropped ones are removed below)
             path = os.path.join(DATA, stale)
             if os.path.exists(path):
                 os.remove(path)
@@ -59,6 +60,10 @@ def main():
             f.write(body)
         resources.append({"name": name, "asset": asset, "codec": codec, "size": len(raw), "sha256": digest})
         print(f"{name}: {len(raw)} bytes -> {asset} ({len(body)} bytes)")
+    for dropped in ("GeoIP.dat", "GeoIP.dat.xz", "GeoIP.dat.zlib", "BundleMRS.7z"):
+        path = os.path.join(DATA, dropped)
+        if os.path.exists(path):
+            os.remove(path)
     with open(os.path.join(DATA, "geo-manifest.json"), "w", encoding="utf-8") as f:
         json.dump({"version": 1, "resources": resources}, f, indent=2)
 

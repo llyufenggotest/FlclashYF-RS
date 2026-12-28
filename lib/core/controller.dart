@@ -107,7 +107,8 @@ class CoreController {
 
   static Future<void> initGeo() async {
     final homePath = await appPath.homeDirPath;
-    const geoFileNameList = [MMDB, GEOIP, GEOSITE, ASN, BUNDLE_MRS];
+    // The concord core reads only these three; GEOIP rules use the MMDB.
+    const geoFileNameList = [MMDB, GEOSITE, ASN];
     try {
       final results = await installGeoAssets(
         homePath: homePath,
