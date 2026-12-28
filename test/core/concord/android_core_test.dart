@@ -5,7 +5,6 @@ import 'package:fl_clash/core/concord/android_core.dart';
 import 'package:fl_clash/core/concord/frame_channel.dart';
 import 'package:fl_clash/core/desktop/model.dart';
 import 'package:fl_clash/core/event.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:flutter_test/flutter_test.dart';
