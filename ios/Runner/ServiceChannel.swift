@@ -169,6 +169,7 @@ final class ServiceChannel {
       tunnelController.stop()
       result(true)
     case "init":
+      _ = IOSCoreBridge.startCore()
       coreEventRelay.reset()
       tunnelController.publishConnectionState()
       coreEventRelay.drainEventQueue()

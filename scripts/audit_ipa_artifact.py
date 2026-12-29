@@ -44,10 +44,12 @@ def audit(ipa):
         extensions = {name[len(app + 'PlugIns/'):].split('/')[0] for name in names
                       if name.startswith(app + 'PlugIns/') and '.appex/' in name}
         assert extensions == {'NECore.appex', 'Widget.appex'}, extensions
-        targets = [(app, 'Runner', {'@executable_path/Frameworks'}, b'FLCLASH_CORE_VARIANT_FULL'),
+        # Go built two Core variants (FULL in Runner, LOWMEM in NECore). The concord build links
+        # the one libconcord_ios.a into both: require its capability literal and no Go runtime.
+        targets = [(app, 'Runner', {'@executable_path/Frameworks'}, b'tun.inherited'),
                    (app + 'PlugIns/NECore.appex/', 'NECore',
                     {'@executable_path/Frameworks', '@executable_path/../../Frameworks'},
-                    b'FLCLASH_CORE_VARIANT_LOWMEM')]
+                    b'tun.inherited')]
         for base, binary, expected_paths, variant in targets:
             info = plistlib.loads(archive.read(base + 'Info.plist'))
             assert info['CFBundleExecutable'] == binary, info
@@ -60,10 +62,10 @@ def audit(ipa):
             paths = set(rpaths(data))
             assert expected_paths <= paths, (binary, paths)
             assert b'Tg_@HelloWorld_1024.dylib' in data and b'dlopen' in data, binary
-            assert variant in data, binary + ' missing build variant evidence'
-            other = b'FLCLASH_CORE_VARIANT_LOWMEM' if binary == 'Runner' else b'FLCLASH_CORE_VARIANT_FULL'
-            assert other not in data, binary + ' wrong Core variant linked'
-            print(binary, 'arm64 packaged dylib hash and Core variant verified; rpaths', sorted(paths))
+            assert variant in data, binary + ' missing concord Core evidence'
+            for go in (b'runtime.goexit', b'_cgo_', b'FLCLASH_CORE_VARIANT_'):
+                assert go not in data, binary + ' still links the Go Core: ' + go.decode()
+            print(binary, 'arm64 packaged dylib hash and concord Core verified; rpaths', sorted(paths))
     print('IPA_ARTIFACT_AUDIT_PASS', ipa)
 
 

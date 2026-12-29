@@ -1,164 +1,71 @@
 #import "IOSCoreBridge.h"
 
-#import "../../core/bride.h"
-#if IOS_MEMORY_TESTING
-#import "../../scripts/fixtures/ios_bridge_test_exports.h"
-#else
-#import "../../libclash/ios/arm64/libclash.h"
-#endif
 #import <os/log.h>
-#import <string.h>
+#import <stdint.h>
 
-static void IOSCoreReleaseObject(void *obj) {
-  if (obj != NULL) {
-    CFBridgingRelease(obj);
-  }
-}
+// The C ABI of libconcord_ios.a (concord/bins/ios/src/abi.rs). Dart reaches the in-app core
+// itself over concord_open/concord_send through DynamicLibrary.process(); this bridge only
+// starts it and answers the few App-process calls the Swift side still makes.
+typedef struct {
+  uint32_t worker_threads;
+  uint64_t memory_limit;
+  uint64_t memory_safety_margin;
+} ConcordIosOptions;
 
-static void *IOSCoreRetainObject(void *obj) {
-  return obj == NULL ? NULL : (void *)CFRetain(obj);
-}
-
-static void IOSCoreFreeString(char *data) {
-  free(data);
-}
-
-static int IOSCoreProtect(void *tunInterface, int fd) {
-  return 1;
-}
-
-static int IOSCoreResolveUid(
-    void *tunInterface,
-    int protocol,
-    const char *source,
-    const char *target) {
-  return -1;
-}
-
-static char *IOSCoreResolvePackage(void *tunInterface, int uid) {
-  return strdup("");
-}
-
-@interface IOSCoreEventSink : NSObject
-@property(nonatomic, copy) IOSCoreResultHandler handler;
-@end
-@implementation IOSCoreEventSink
-@end
-static dispatch_semaphore_t IOSCoreEventAdmission(void) {
-  static dispatch_semaphore_t admission;
-  static dispatch_once_t once;
-  dispatch_once(&once, ^{ admission = dispatch_semaphore_create(1); });
-  return admission;
-}
-
-static void IOSCoreResult(void *invokeInterface, const char *data) {
-  if (invokeInterface == NULL) {
-    return;
-  }
-  @autoreleasepool {
-    id target = (__bridge id)invokeInterface;
-    if ([target isKindOfClass:IOSCoreEventSink.class]) {
-      // Separate event producer from main/RPC and budget before conversion.
-      dispatch_semaphore_t admission = IOSCoreEventAdmission();
-      dispatch_semaphore_wait(admission, DISPATCH_TIME_FOREVER);
-      @try {
-        NSString *event = data == NULL ? nil : [[NSString alloc] initWithUTF8String:data];
-        ((IOSCoreEventSink *)target).handler(event);
-      } @finally { dispatch_semaphore_signal(admission); }
-      return;
-    }
-    IOSCoreResultHandler handler = (__bridge IOSCoreResultHandler)invokeInterface;
-    NSString *result = data == NULL ? nil : [[NSString alloc] initWithUTF8String:data];
-    dispatch_async(dispatch_get_main_queue(), ^{
-      @autoreleasepool {
-        handler(result);
-      }
-    });
-  }
-}
-
-static os_log_t IOSCoreLogger(void) {
-  static os_log_t logger;
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    NSString *subsystem = [NSBundle.mainBundle.bundleIdentifier stringByAppendingString:@".Runner"];
-    logger = os_log_create(subsystem.UTF8String, "Clash");
-  });
-  return logger;
-}
-
-static os_log_type_t IOSCoreLogType(const char *level) {
-  if (level == NULL) {
-    return OS_LOG_TYPE_DEFAULT;
-  }
-  if (strcmp(level, "debug") == 0) {
-    return OS_LOG_TYPE_DEBUG;
-  }
-  if (strcmp(level, "warning") == 0) {
-    return OS_LOG_TYPE_ERROR;
-  }
-  if (strcmp(level, "error") == 0) {
-    return OS_LOG_TYPE_FAULT;
-  }
-  return OS_LOG_TYPE_DEFAULT;
-}
-
-static void IOSCoreSystemLog(const char *level, const char *message) {
-  if (message == NULL) {
-    return;
-  }
-  if (level != NULL && strcmp(level, "diagnostic") == 0) {
-    @autoreleasepool {
-      Class diagnostics = NSClassFromString(@"SwitchDiagnostics");
-      SEL selector = @selector(recordCorePhase:);
-      NSString *record = [[NSString alloc] initWithUTF8String:message];
-      if (record != nil && [diagnostics respondsToSelector:selector]) {
-        void (*recordCorePhase)(id, SEL, NSString *) =
-            (void (*)(id, SEL, NSString *))[diagnostics methodForSelector:selector];
-        recordCorePhase(diagnostics, selector, record);
-      }
-    }
-    return;
-  }
-  os_log_with_type(
-      IOSCoreLogger(),
-      IOSCoreLogType(level),
-      "%{public}s",
-      message);
-}
+extern int32_t concord_start(const ConcordIosOptions *options);
+extern void concord_memory_pressure(int32_t level);
 
 @implementation IOSCoreBridge
 
-+ (void)initializeBridge {
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    release_object_func = &IOSCoreReleaseObject;
-    retain_object_func = &IOSCoreRetainObject;
-    free_string_func = &IOSCoreFreeString;
-    protect_func = &IOSCoreProtect;
-    resolve_uid_func = &IOSCoreResolveUid;
-    resolve_package_func = &IOSCoreResolvePackage;
-    result_func = &IOSCoreResult;
-    system_log_func = &IOSCoreSystemLog;
++ (BOOL)startCore {
+  static BOOL started = NO;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    // Zero fields keep the core's iOS profile; the App is not under the extension's budget.
+    ConcordIosOptions options = {.worker_threads = 2, .memory_limit = 0, .memory_safety_margin = 0};
+    started = concord_start(&options) == 0;
+    os_log(OS_LOG_DEFAULT, "concord_start (app) ok=%d", started);
   });
+  return started;
 }
 
++ (void)memoryPressure:(int32_t)level {
+  concord_memory_pressure(level);
+}
+
+// The Go method-call ABI is gone. The App's core never runs listeners (the VPN extension
+// does), so suspending/resuming its DNS listener and shutdown succeed as no-ops, and
+// releaseConfig asks the core to shed memory; anything else is answered with an error in
+// the Go response shape.
 + (void)invokeMethod:(NSString *)methodCall result:(IOSCoreResultHandler)result {
-  [self initializeBridge];
-  IOSCoreResultHandler retainedResult = [result copy];
-  char *params = strdup(methodCall.UTF8String);
-  invokeMethod((void *)CFBridgingRetain(retainedResult), params);
+  NSData *data = [methodCall dataUsingEncoding:NSUTF8StringEncoding];
+  NSDictionary *call = data == nil ? nil : [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+  NSString *method = [call isKindOfClass:NSDictionary.class] ? call[@"method"] : nil;
+  NSMutableDictionary *answer = [NSMutableDictionary new];
+  if ([call isKindOfClass:NSDictionary.class] && call[@"id"] != nil) {
+    answer[@"id"] = call[@"id"];
+  }
+  NSSet *noOps = [NSSet setWithArray:@[ @"suspendDnsListener", @"resumeDnsListener", @"shutdown" ]];
+  if ([method isKindOfClass:NSString.class] && [noOps containsObject:method]) {
+    answer[@"result"] = @YES;
+  } else if ([method isEqual:@"releaseConfig"]) {
+    concord_memory_pressure(2);
+    answer[@"result"] = @"";
+  } else {
+    answer[@"result"] = NSNull.null;
+    answer[@"error"] = @{
+      @"code" : @"unsupported",
+      @"message" : [NSString stringWithFormat:@"%@ is not handled by the concord App core bridge",
+                                              method ?: @"(no method)"],
+      @"details" : NSNull.null,
+    };
+  }
+  NSData *bytes = [NSJSONSerialization dataWithJSONObject:answer options:0 error:nil];
+  result(bytes == nil ? nil : [[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding]);
 }
 
+// concord events reach Dart on its own sessions.
 + (void)setEventListener:(IOSCoreResultHandler _Nullable)listener {
-  [self initializeBridge];
-  if (listener == nil) {
-    setEventListener(NULL);
-    return;
-  }
-  IOSCoreEventSink *sink = [IOSCoreEventSink new];
-  sink.handler = listener;
-  setEventListener((void *)CFBridgingRetain(sink));
 }
 
 @end

@@ -1,0 +1,145 @@
+name: rust-core iOS test package
+
+# Unsigned iOS arm64 IPA on the concord (Rust) Core: libconcord_ios.a is linked
+# into Runner and NECore, no Go libclash. Not a release.
+on:
+  push:
+    branches:
+      - rust-core-ios
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.47.7'
+  CA_BUNDLE: cacert-2026-09-25.pem
+  CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+  # Matches IPHONEOS_DEPLOYMENT_TARGET of Runner and NECore in ios/Runner.xcodeproj.
+  IOS_DEPLOYMENT_TARGET: '15.0'
+
+jobs:
+  ios:
+    name: iOS arm64 unsigned IPA
+    runs-on: macos-26
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The Oix DNS-Auth seed is compiled into the core (option_env! in concord's
+      # crates/proxy/src/oix_dns_auth.rs). Without it every Oix Snell node fails to dial.
+      - name: Check the Oix DNS-Auth seed
+        env:
+          OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
+        run: |
+          python3 -c "import base64,os,sys; s=os.environ.get('OIX_DNS_AUTH_SEED','').strip(); ok=False
+          try: ok=len(base64.b64decode(s, validate=True))==32
+          except Exception: pass
+          sys.exit(0 if ok else 'OIX_DNS_AUTH_SEED secret is missing or not base64 of 32 bytes')"
+
+      - name: Fetch the concord submodule
+        run: |
+          git submodule update --init --depth 1 concord
+          git -C concord log -1 --format='concord %H %s'
+
+      - name: Fetch CA certificates
+        run: |
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | shasum -a 256 -c -
+
+      - name: Select Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)"
+          echo "selecting $xcode"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: rust-core-ios-arm64
+          workspaces: |
+            concord
+            plugins/rust_api/rust
+          cache-directories: .dart_tool/hooks_runner
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Rust iOS targets
+        run: |
+          (cd concord && rustup target add aarch64-apple-ios && rustc -V && cargo -V)
+          (cd plugins/rust_api/rust && rustup target add aarch64-apple-ios) || rustup target add aarch64-apple-ios
+          flutter --version
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Pack Geo databases
+        run: python3 tool/fetch_geodata.py
+
+      # Tailscale (crates/tsnet) has no Go target for iOS: its build script only warns,
+      # and the core reports Tailscale unavailable at runtime.
+      - name: Build libconcord_ios.a
+        env:
+          OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
+        run: |
+          cd concord
+          IPHONEOS_DEPLOYMENT_TARGET="$IOS_DEPLOYMENT_TARGET" \
+            cargo build --locked --release -p concord-ios --target aarch64-apple-ios
+          mkdir -p ../libclash/ios/arm64
+          cp target/aarch64-apple-ios/release/libconcord_ios.a ../libclash/ios/arm64/libconcord_ios.a
+          ls -la ../libclash/ios/arm64
+
+      - name: Check the core embeds the Oix seed
+        env:
+          OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
+        run: |
+          python3 -c "import os,sys; s=os.environ['OIX_DNS_AUTH_SEED'].strip().encode(); ok=s in open('libclash/ios/arm64/libconcord_ios.a','rb').read(); print('seed embedded:', ok); sys.exit(0 if ok else 'libconcord_ios.a was built without the Oix DNS-Auth seed')"
+
+      - name: Build IPA without Apple provisioning
+        run: dart setup.dart ios --no-codesign --ios-bundle-id cc.llyufeng.flclash.dev -v
+
+      - name: Verify sideload compatibility dylib
+        env:
+          EXPECTED_SIDELOAD_DYLIB_SHA256: cd903ea15657cbd356398adcb60c8872c41c29b69acc1a5dfb78a49d6e75dea5
+        run: |
+          python3 scripts/verify_ios_sideload_dylib.py
+          python3 scripts/audit_ios_sideload_dylib.py
+          ipa="$(find dist -type f -name '*.ipa' -print -quit)"
+          test -n "$ipa"
+          python3 scripts/audit_ipa_artifact.py "$ipa"
+
+      - name: Check the IPA binaries
+        env:
+          OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
+        run: |
+          ipa="$(find dist -type f -name '*.ipa' -print -quit)"
+          rm -rf "$RUNNER_TEMP/ipa" && mkdir -p "$RUNNER_TEMP/ipa" && unzip -q "$ipa" -d "$RUNNER_TEMP/ipa"
+          app="$RUNNER_TEMP/ipa/Payload/Runner.app"
+          ne="$app/PlugIns/NECore.appex/NECore"
+          python3 -c "import os,sys; s=os.environ['OIX_DNS_AUTH_SEED'].strip().encode(); ok=s in open(sys.argv[1],'rb').read(); print('NECore seed embedded:', ok); sys.exit(0 if ok else 'NECore was built without the Oix DNS-Auth seed')" "$ne"
+          for f in "$app/Runner" "$ne"; do
+            if grep -a -q -e '_cgo_' -e 'runtime.goexit' "$f"; then echo "Go runtime found in $f"; exit 1; fi
+            nm -gU "$f" | grep -E ' _concord_(start|open|send|close|init_dart_api)$' || true
+          done
+          shasum -a 256 "$ipa" "$app/Frameworks/Tg_@HelloWorld_1024.dylib" "$app/PlugIns/NECore.appex/Frameworks/Tg_@HelloWorld_1024.dylib"
+          ls -la "$ipa" "$app/Runner" "$ne"
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlClashYF-RS-ios-arm64-unsigned
+          path: dist/*.ipa
+          if-no-files-found: error
+          retention-days: 14

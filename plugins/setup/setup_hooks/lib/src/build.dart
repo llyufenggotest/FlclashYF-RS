@@ -83,6 +83,20 @@ Future<BuildReport> buildPlatform(BuildRequest request) async {
     final dir => collectPackageInputs(dir),
   };
 
+  if (target.goos == 'ios' && config.concordIos) {
+    // The workflow builds libconcord_ios.a with cargo; Xcode links it.
+    final configFile = p.join(rootDir, 'build_config.yaml');
+    _log.info('ios_core: concord, no Go Core for $target');
+    return BuildReport(
+      inputs: [
+        ...harnessInputs,
+        if (File(configFile).existsSync()) configFile,
+      ]..sort(),
+      outputs: const [],
+      rebuilt: false,
+    );
+  }
+
   if (target.goos == 'android' && config.concordAndroid) {
     // :core's cargoCore task builds libconcord.so and libcore_jni.so.
     final configFile = p.join(rootDir, 'build_config.yaml');

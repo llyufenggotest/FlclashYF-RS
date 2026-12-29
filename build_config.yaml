@@ -10,5 +10,7 @@ helper_name: FlClashHelperService
 desktop_core: concord
 # Android Core: concord (:core cargoCore builds libconcord + libcore_jni) or go (hook builds libclash).
 android_core: concord
+# iOS Core: concord (libconcord_ios.a, built by cargo in CI and linked by Xcode) or go (hook builds libclash.a).
+ios_core: concord
 concord_dir: concord
 product_name: FlClash

@@ -274,4 +274,21 @@ void main() {
       );
     });
   });
+
+  group('buildPlatform ios_core: concord', () {
+    test('builds no Go Core and depends on build_config.yaml', () async {
+      final configFile = p.join(root.path, 'build_config.yaml');
+      File(configFile).writeAsStringSync('ios_core: concord\n');
+      final report = await buildPlatform(
+        BuildRequest(rootDir: root.path, target: Target.iosArm64),
+      );
+      expect(report.outputs, isEmpty);
+      expect(report.rebuilt, isFalse);
+      expect(report.inputs, [configFile]);
+      expect(
+        BuildConfig.load(rootDir: root.path).toFingerprintMap()['ios_core'],
+        'concord',
+      );
+    });
+  });
 }

@@ -8,6 +8,8 @@ typedef void (^IOSCoreResultHandler)(NSString *_Nullable result);
 
 + (void)invokeMethod:(NSString *)methodCall result:(IOSCoreResultHandler)result;
 + (void)setEventListener:(IOSCoreResultHandler _Nullable)listener;
++ (BOOL)startCore;
++ (void)memoryPressure:(int32_t)level;
 
 @end
 

@@ -25,6 +25,15 @@ bool androidHasConcordCore() {
   }
 }
 
+/// Whether this iOS app links the concord Core (libconcord_ios.a, `ios_core: concord`).
+bool iosHasConcordCore() {
+  try {
+    return DynamicLibrary.process().providesSymbol('concord_open');
+  } catch (_) {
+    return false;
+  }
+}
+
 typedef SessionFramesFactory =
     SessionFrameChannel Function(void Function(int session) onSession);
 

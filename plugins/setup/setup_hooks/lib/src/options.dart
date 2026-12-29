@@ -20,6 +20,7 @@ class BuildConfig {
     required this.helperName,
     this.desktopCore = 'go',
     this.androidCore = 'go',
+    this.iosCore = 'go',
     this.concordDir = 'concord',
     this.productName = 'FlClash',
   });
@@ -41,11 +42,17 @@ class BuildConfig {
   /// (libconcord.so + libcore_jni.so), so the hook builds no Go libclash.so;
   /// `go` keeps the Go Core.
   final String androidCore;
+
+  /// `concord` links the prebuilt libconcord_ios.a (built by cargo for
+  /// aarch64-apple-ios before the Xcode build), so the hook builds no Go
+  /// libclash.a; `go` keeps the Go Core.
+  final String iosCore;
   final String concordDir;
   final String productName;
 
   bool get concordDesktop => desktopCore == 'concord';
   bool get concordAndroid => androidCore == 'concord';
+  bool get concordIos => iosCore == 'concord';
 
   static const _defaults = BuildConfig(
     tags: 'with_gvisor',
@@ -77,6 +84,7 @@ class BuildConfig {
       helperName: yaml['helper_name'] as String? ?? _defaults.helperName,
       desktopCore: _core(yaml['desktop_core'], 'desktop_core'),
       androidCore: _core(yaml['android_core'], 'android_core'),
+      iosCore: _core(yaml['ios_core'], 'ios_core'),
       concordDir: yaml['concord_dir'] as String? ?? _defaults.concordDir,
       productName: yaml['product_name'] as String? ?? _defaults.productName,
     );
@@ -99,6 +107,7 @@ class BuildConfig {
     'helper_name': helperName,
     'desktop_core': desktopCore,
     'android_core': androidCore,
+    'ios_core': iosCore,
     'concord_dir': concordDir,
     'product_name': productName,
   };

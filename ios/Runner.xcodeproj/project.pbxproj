@@ -34,9 +34,9 @@
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		7891A0012FF2266100620D82 /* ServiceChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7891A0002FF2266100620D82 /* ServiceChannel.swift */; };
 		7891A0032FF2361D00620D82 /* IOSCoreBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 7891A0022FF2361D00620D82 /* IOSCoreBridge.m */; };
-		7891A0062FF2361D00620D82 /* libclash.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7891A0052FF2361D00620D82 /* libclash.a */; };
+		7891A0062FF2361D00620D82 /* libconcord_ios.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7891A0052FF2361D00620D82 /* libconcord_ios.a */; };
 		7891A0082FF23B9500620D82 /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 7891A0072FF23B9500620D82 /* libresolv.tbd */; };
-		7891A0092FF2A10100620D82 /* libclash_lowmem.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7891A00B2FF2C4D700620D82 /* libclash_lowmem.a */; };
+		7891A0092FF2A10100620D82 /* libconcord_ios.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7891A00B2FF2C4D700620D82 /* libconcord_ios.a (NECore) */; };
 		7891A00A2FF2A10100620D82 /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 7891A0072FF23B9500620D82 /* libresolv.tbd */; };
 		7891A00F2FF2D00000620D82 /* SharedStateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7891A00E2FF2D00000620D82 /* SharedStateStore.swift */; };
 		7891A0112FF2D00000620D82 /* CoreEventRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7891A0102FF2D00000620D82 /* CoreEventRelay.swift */; };
@@ -150,9 +150,9 @@
 		7891A0002FF2266100620D82 /* ServiceChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceChannel.swift; sourceTree = "<group>"; };
 		7891A0022FF2361D00620D82 /* IOSCoreBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = IOSCoreBridge.m; sourceTree = "<group>"; };
 		7891A0042FF2361D00620D82 /* IOSCoreBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IOSCoreBridge.h; sourceTree = "<group>"; };
-		7891A0052FF2361D00620D82 /* libclash.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libclash.a; path = ../libclash/ios/arm64/libclash.a; sourceTree = "<group>"; };
+		7891A0052FF2361D00620D82 /* libconcord_ios.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libconcord_ios.a; path = ../libclash/ios/arm64/libconcord_ios.a; sourceTree = "<group>"; };
 		7891A0072FF23B9500620D82 /* libresolv.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libresolv.tbd; path = usr/lib/libresolv.tbd; sourceTree = SDKROOT; };
-		7891A00B2FF2C4D700620D82 /* libclash_lowmem.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libclash_lowmem.a; path = ../libclash/ios/arm64/libclash_lowmem.a; sourceTree = "<group>"; };
+		7891A00B2FF2C4D700620D82 /* libconcord_ios.a (NECore) */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libconcord_ios.a; path = ../libclash/ios/arm64/libconcord_ios.a; sourceTree = "<group>"; };
 		7891A00E2FF2D00000620D82 /* SharedStateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedStateStore.swift; sourceTree = "<group>"; };
 		7891A0102FF2D00000620D82 /* CoreEventRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreEventRelay.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
@@ -233,7 +233,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				059852A62FF20A1200620D82 /* NetworkExtension.framework in Frameworks */,
-				7891A0092FF2A10100620D82 /* libclash_lowmem.a in Frameworks */,
+				7891A0092FF2A10100620D82 /* libconcord_ios.a in Frameworks */,
 				7891A00A2FF2A10100620D82 /* libresolv.tbd in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -269,7 +269,7 @@
 			files = (
 				05A0DDAC2FFA466D00C9D0AA /* libShared.a in Frameworks */,
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
-				7891A0062FF2361D00620D82 /* libclash.a in Frameworks */,
+				7891A0062FF2361D00620D82 /* libconcord_ios.a in Frameworks */,
 				7891A0082FF23B9500620D82 /* libresolv.tbd in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -383,8 +383,8 @@
 			isa = PBXGroup;
 			children = (
 				059852A52FF20A1200620D82 /* NetworkExtension.framework */,
-				7891A0052FF2361D00620D82 /* libclash.a */,
-				7891A00B2FF2C4D700620D82 /* libclash_lowmem.a */,
+				7891A0052FF2361D00620D82 /* libconcord_ios.a */,
+				7891A00B2FF2C4D700620D82 /* libconcord_ios.a (NECore) */,
 				7891A0072FF23B9500620D82 /* libresolv.tbd */,
 				05F01D322FF9245600136695 /* WidgetKit.framework */,
 				05F01D342FF9245600136695 /* SwiftUI.framework */,
@@ -609,10 +609,6 @@
 			);
 			name = "Build iOS Core";
 			outputPaths = (
-				"$(SRCROOT)/../libclash/ios/arm64/libclash.a",
-				"$(SRCROOT)/../libclash/ios/arm64/libclash.h",
-				"$(SRCROOT)/../libclash/ios/arm64/libclash_lowmem.a",
-				"$(SRCROOT)/../libclash/ios/arm64/libclash_lowmem.h",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -781,6 +777,7 @@
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
+				OTHER_LDFLAGS = "$(inherited) -lconcord_ios -lresolv -lc++ -framework Security -framework SystemConfiguration -framework CoreFoundation -framework Network";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).NECore";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -828,6 +825,7 @@
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				MTL_FAST_MATH = YES;
+				OTHER_LDFLAGS = "$(inherited) -lconcord_ios -lresolv -lc++ -framework Security -framework SystemConfiguration -framework CoreFoundation -framework Network";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).NECore";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -873,6 +871,7 @@
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				MTL_FAST_MATH = YES;
+				OTHER_LDFLAGS = "$(inherited) -lconcord_ios -lresolv -lc++ -framework Security -framework SystemConfiguration -framework CoreFoundation -framework Network";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).NECore";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1162,6 +1161,8 @@
 					"$(inherited)",
 					"$(PROJECT_DIR)/../libclash/ios/arm64",
 				);
+				OTHER_LDFLAGS = "$(inherited) -lconcord_ios -lresolv -lc++ -framework Security -framework SystemConfiguration -framework CoreFoundation -framework Network -Wl,-exported_symbol,_concord_init_dart_api -Wl,-exported_symbol,_concord_open -Wl,-exported_symbol,_concord_send -Wl,-exported_symbol,_concord_close -Wl,-exported_symbol,_main -Wl,-u,_concord_init_dart_api -Wl,-u,_concord_open -Wl,-u,_concord_send -Wl,-u,_concord_close";
+				STRIP_STYLE = "non-global";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -1354,6 +1355,8 @@
 					"$(inherited)",
 					"$(PROJECT_DIR)/../libclash/ios/arm64",
 				);
+				OTHER_LDFLAGS = "$(inherited) -lconcord_ios -lresolv -lc++ -framework Security -framework SystemConfiguration -framework CoreFoundation -framework Network -Wl,-exported_symbol,_concord_init_dart_api -Wl,-exported_symbol,_concord_open -Wl,-exported_symbol,_concord_send -Wl,-exported_symbol,_concord_close -Wl,-exported_symbol,_main -Wl,-u,_concord_init_dart_api -Wl,-u,_concord_open -Wl,-u,_concord_send -Wl,-u,_concord_close";
+				STRIP_STYLE = "non-global";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -1383,6 +1386,8 @@
 					"$(inherited)",
 					"$(PROJECT_DIR)/../libclash/ios/arm64",
 				);
+				OTHER_LDFLAGS = "$(inherited) -lconcord_ios -lresolv -lc++ -framework Security -framework SystemConfiguration -framework CoreFoundation -framework Network -Wl,-exported_symbol,_concord_init_dart_api -Wl,-exported_symbol,_concord_open -Wl,-exported_symbol,_concord_send -Wl,-exported_symbol,_concord_close -Wl,-exported_symbol,_main -Wl,-u,_concord_init_dart_api -Wl,-u,_concord_open -Wl,-u,_concord_send -Wl,-u,_concord_close";
+				STRIP_STYLE = "non-global";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
