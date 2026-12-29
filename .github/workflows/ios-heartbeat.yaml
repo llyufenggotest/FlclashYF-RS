@@ -1,36 +1,8 @@
 name: iOS heartbeat regression
 
+# Go Core pipeline, kept for reference and run by hand only: main is on the concord (Rust)
+# Core and packages.yaml builds its five packages.
 on:
-  push:
-    branches:
-      - integration/v0.8.126-yf
-      - integration/v0.9.1-yf
-      - integration/v0.9.2-yf
-      - fix/ios-heartbeat-overflow
-    paths:
-      - ios/NECore/NativeResourceHeartbeat.swift
-      - scripts/test_ios_heartbeat.py
-      - ios/NECore/NativeDiagnosticLog.swift
-      - ios/NECore/NECoreEventQueue.swift
-      - ios/NECore/PacketTunnelCommandServer.swift
-      - scripts/test_ios_memory_round2.py
-      - scripts/fixtures/ios_memory_round2_main.swift
-      - scripts/test_ios_lifecycle_behavior.py
-      - scripts/fixtures/ios_lifecycle_main.swift
-      - ios/Shared/SwitchDiagnostics.swift
-      - scripts/test_ios_switch_diagnostics.py
-      - ios/Runner/Core/CoreMessageRouter.swift
-      - ios/Runner/ServiceChannel.swift
-      - ios/Runner/Storage/SharedStateStore.swift
-      - ios/Runner/Tunnel/TunnelController.swift
-      - ios/NECore/PacketTunnelProvider.swift
-      - ios/NECore/PacketTunnelSharedStateStore.swift
-      - ios/Runner.xcodeproj/project.pbxproj
-      - ios/Shared/ProviderReadRetry.swift
-      - scripts/test_ios_provider_retry.py
-      - scripts/fixtures/provider_read_retry_main.swift
-      - scripts/test_ios_switch_wiring.py
-      - .github/workflows/ios-heartbeat.yaml
   workflow_dispatch:
 
 permissions:

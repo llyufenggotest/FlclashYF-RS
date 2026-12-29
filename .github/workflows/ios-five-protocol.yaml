@@ -1,5 +1,7 @@
 name: FlclashYF multi-platform build
 
+# Go Core pipeline, kept for reference and run by hand only: main is on the concord (Rust)
+# Core and packages.yaml builds its five packages.
 on:
   workflow_dispatch:
     inputs:
@@ -11,19 +13,6 @@ on:
           - all
           - ios
           - desktop
-  push:
-    branches:
-      - main
-      - integration/flclash-yf
-      - integration/v0.8.126-yf
-      - integration/v0.9.1-yf
-      - integration/v0.9.2-yf
-      - integration/v0.9.3-yf
-      - integration/v0.9.4-yf
-      - integration/v0.9.5-yf
-      - repair/20261014-windows-ios
-    tags:
-      - 'v*'
 
 permissions:
   contents: read

@@ -1,33 +1,10 @@
 name: iOS memory native behavior
 
+# Go Core pipeline, kept for reference and run by hand only: main is on the concord (Rust)
+# Core and packages.yaml builds its five packages.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - ios/NECore/**
-      - ios/Runner/**
-      - scripts/test_ios*.py
-      - scripts/fixtures/**
-      - core/mihomo
-      - core/sing-shadowsocks2
-      - .github/workflows/ios-memory-native.yaml
-  push:
-    # The concord iOS branch has no Go bridge for these fixtures; rust-core-ios.yaml builds it.
-    branches-ignore:
-      - rust-core-ios
-    paths:
-      - ios/NECore/**
-      - ios/Runner/Core/CoreEventRelay.swift
-      - ios/Runner/IOSCoreBridge.*
-      - ios/Runner/ServiceChannel.swift
-      - scripts/test_ios_swift_review*.py
-      - scripts/fixtures/ios_swift_review*.swift
-      - scripts/fixtures/ios_bridge_test_exports.*
-      - scripts/fixtures/review_baseline/**
-      - scripts/test_ios_memory_round2.py
-      - scripts/fixtures/ios_memory_round2*.swift
-      - core/mihomo
-      - .github/workflows/ios-memory-native.yaml
+
 permissions:
   contents: read
 jobs:

@@ -1,19 +1,9 @@
 name: build
 
+# Go Core pipeline, kept for reference and run by hand only: main is on the concord (Rust)
+# Core and packages.yaml builds its five packages.
 on:
-  push:
-    branches:
-      - '**'
-      # This candidate uses ios-five-protocol.yaml's complete gated five-platform build.
-      - '!repair/power-integration-20261020'
-      # The concord (Rust) Core migration builds its test packages in rust-core-test.yaml.
-      - '!rust-core'
-      # The concord iOS IPA builds in rust-core-ios.yaml.
-      - '!rust-core-ios'
-    tags:
-      - 'v*'
-      # YF releases are drafted by ios-five-protocol.yaml only.
-      - '!v*-yf.*'
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
