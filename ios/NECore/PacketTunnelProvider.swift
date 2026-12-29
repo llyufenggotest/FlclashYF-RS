@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Network
 import NetworkExtension
 import WidgetKit
 import os
@@ -47,6 +48,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
   private let resourceHeartbeat = NativeResourceHeartbeat()
   private var memoryPressureSource: DispatchSourceMemoryPressure?
+  private var resolver: SystemResolver?
+  private var pathMonitor: Network.NWPathMonitor?
   private var eventQueueStarted = false
   private var commandServerStarted = false
   // Main-queue owned, retained after success until stop/failure.
@@ -92,6 +95,38 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     source.resume()
   }
 
+  /// The core cannot read the device's DNS servers inside a tunnel.
+  private func startResolver() {
+    resolver?.stop()
+    resolver = try? SystemResolver()
+    NECoreBridge.setSystemResolver(resolver?.address)
+    if resolver == nil { diag("system_resolver_unavailable") }
+  }
+
+  /// iOS tells the extension, not the core, that Wi-Fi gave way to cellular.
+  private func startNetworkFollowing() {
+    pathMonitor?.cancel()
+    let monitor = Uplink.monitor()
+    var last: Uplink?
+    monitor.pathUpdateHandler = { path in
+      guard let network = Uplink(path) else { return }
+      defer { last = network }
+      guard let last else { return }
+      let moved = network.replaces(last)
+      NativeDiagnosticLog.shared.append("network_changed moved=\(moved)")
+      NECoreBridge.networkChanged(moved)
+    }
+    monitor.start(queue: DispatchQueue(label: "com.follow.clash.network-path"))
+    pathMonitor = monitor
+  }
+
+  private func stopNetworkFollowing() {
+    pathMonitor?.cancel()
+    pathMonitor = nil
+    resolver?.stop()
+    resolver = nil
+  }
+
   private func makeLifecycleCleanup(ownedAttempt: UUID) -> PacketTunnelLifecycleCleanup {
     PacketTunnelLifecycleCleanup(actions: [{ [weak self] in
       guard let self, self.activeAttempt == ownedAttempt else { return }
@@ -102,6 +137,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
           .publish(to: self.sharedStateStore.appGroupDirectory())
       }
       self.stopMemoryPressureDiagnostics()
+      self.stopNetworkFollowing()
       if self.eventQueueStarted {
         self.eventQueue.stop()
         self.eventQueueStarted = false
@@ -145,6 +181,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     NECoreSideloadCompatibilityLoader.loadIfPresent()
     SwitchDiagnostics.record("tunnel_start", fields: ["attempt_id": SwitchDiagnostics.processID])
     startMemoryPressureDiagnostics()
+    startResolver()
     lifecycleGeneration = UUID()
     let ownedAttempt = lifecycleGeneration
     activeAttempt = ownedAttempt
@@ -359,6 +396,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 return
               }
               self.commandServerStarted = true
+              self.startNetworkFollowing()
             }
             completionHandler(
               started ? nil : PacketTunnelProviderError.couldNotStartCoreTun

@@ -28,6 +28,10 @@ struct sockaddr_ctl {
 + (BOOL)startTunWithFileDescriptor:(int)fileDescriptor
                            options:(NSData *)options;
 + (void)stopTun;
+// The resolver the next quickSetup hands to the core as the system's.
++ (void)setSystemResolver:(NSString *_Nullable)address;
+// The device is on another path; `moved` strands the open connections.
++ (void)networkChanged:(BOOL)moved;
 + (void)releaseMemory;
 
 @end

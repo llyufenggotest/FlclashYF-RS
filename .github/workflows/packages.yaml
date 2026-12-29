@@ -133,7 +133,15 @@ jobs:
         shell: bash
         run: |
           echo '{"APP_ENV":"pre","APP_ARCH":"x64"}' > env.json
-          flutter build windows --release --dart-define-from-file=env.json -v
+          retry() {
+            for try in 1 2 3; do
+              if "$@" 2>&1 | tee build.log; [ "${PIPESTATUS[0]}" = 0 ]; then return 0; fi
+              grep -qE 'Failed host lookup|SocketException|Connection (reset|closed|timed out)|HandshakeException' build.log || return 1
+              echo "network failure, attempt $try"; sleep 20
+            done
+            return 1
+          }
+          retry flutter build windows --release --dart-define-from-file=env.json -v
 
       - name: Remove the seed from the cargo config
         if: always()
@@ -286,7 +294,16 @@ jobs:
         run: |
           echo '{"APP_ENV":"pre","APP_ARCH":"${{ matrix.arch }}"}' > env.json
           printf 'ARCHS = %s\nEXCLUDED_ARCHS = %s\n' '${{ matrix.xcode_arch }}' '${{ matrix.excluded }}' > "$RUNNER_TEMP/arch.xcconfig"
-          XCODE_XCCONFIG_FILE="$RUNNER_TEMP/arch.xcconfig" flutter build macos --release --dart-define-from-file=env.json -v
+          export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/arch.xcconfig"
+          retry() {
+            for try in 1 2 3; do
+              if "$@" 2>&1 | tee build.log; [ "${PIPESTATUS[0]}" = 0 ]; then return 0; fi
+              grep -qE 'Failed host lookup|SocketException|Connection (reset|closed|timed out)|HandshakeException' build.log || return 1
+              echo "network failure, attempt $try"; sleep 20
+            done
+            return 1
+          }
+          retry flutter build macos --release --dart-define-from-file=env.json -v
 
       - name: Remove the seed from the cargo config
         if: always()
@@ -457,7 +474,15 @@ jobs:
           OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
         run: |
           echo '{"APP_ENV":"pre"}' > env.json
-          flutter build apk --release --target-platform android-arm64 --split-per-abi \
+          retry() {
+            for try in 1 2 3; do
+              if "$@" 2>&1 | tee build.log; [ "${PIPESTATUS[0]}" = 0 ]; then return 0; fi
+              grep -qE 'Failed host lookup|SocketException|Connection (reset|closed|timed out)|HandshakeException' build.log || return 1
+              echo "network failure, attempt $try"; sleep 20
+            done
+            return 1
+          }
+          retry flutter build apk --release --target-platform android-arm64 --split-per-abi \
             --dart-define-from-file=env.json -v
 
       - name: Check the APK
@@ -590,7 +615,16 @@ jobs:
           python3 -c "import os,sys; s=os.environ['OIX_DNS_AUTH_SEED'].strip().encode(); ok=s in open('libclash/ios/arm64/libconcord_ios.a','rb').read(); print('seed embedded:', ok); sys.exit(0 if ok else 'libconcord_ios.a was built without the Oix DNS-Auth seed')"
 
       - name: Build IPA without Apple provisioning
-        run: dart setup.dart ios --no-codesign --ios-bundle-id cc.llyufeng.flclash.dev -v
+        run: |
+          retry() {
+            for try in 1 2 3; do
+              if "$@" 2>&1 | tee build.log; [ "${PIPESTATUS[0]}" = 0 ]; then return 0; fi
+              grep -qE 'Failed host lookup|SocketException|Connection (reset|closed|timed out)|HandshakeException' build.log || return 1
+              echo "network failure, attempt $try"; sleep 20
+            done
+            return 1
+          }
+          retry dart setup.dart ios --no-codesign --ios-bundle-id cc.llyufeng.flclash.dev -v
 
       - name: Verify sideload compatibility dylib
         env:

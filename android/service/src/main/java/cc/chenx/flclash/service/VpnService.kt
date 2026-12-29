@@ -1,5 +1,6 @@
 package cc.chenx.flclash.service
 
+import android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
@@ -91,6 +92,11 @@ class VpnService : SystemVpnService(), ManagedService {
     override fun onLowMemory() {
         AppCore.forceGC()
         super.onLowMemory()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        if (level == TRIM_MEMORY_UI_HIDDEN) AppCore.forceGC()
+        super.onTrimMemory(level)
     }
 
     inner class LocalBinder : Binder() {

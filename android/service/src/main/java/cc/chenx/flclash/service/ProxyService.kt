@@ -1,6 +1,7 @@
 package cc.chenx.flclash.service
 
 import android.app.Service
+import android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
 import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
@@ -22,6 +23,11 @@ class ProxyService : Service(), ManagedService {
     override fun onLowMemory() {
         AppCore.forceGC()
         super.onLowMemory()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        if (level == TRIM_MEMORY_UI_HIDDEN) AppCore.forceGC()
+        super.onTrimMemory(level)
     }
 
     inner class LocalBinder : Binder() {

@@ -286,7 +286,22 @@ static NSArray<NSString *> *NECoreCSV(id value) {
   return items;
 }
 
+static NSString *NECoreResolver = nil;
+
 @implementation NECoreBridge
+
++ (void)setSystemResolver:(NSString *)address {
+  NECoreResolver = [address copy];
+}
+
++ (void)networkChanged:(BOOL)moved {
+  NECoreCall(@"network.update", @{@"interfaceChanged" : @(moved)}, ^(NSDictionary *reply) {
+    NSString *why = NECoreFailure(reply);
+    if (why != nil) {
+      os_log_error(NECoreLogger(), "network.update: %{public}@", why);
+    }
+  });
+}
 
 // A concord JSON-RPC frame ({"jsonrpc","method","params"}) is forwarded as is and answered
 // with the core's reply. A Go-style {"method","arguments"} call has no Go core to reach:
@@ -369,6 +384,11 @@ static NSArray<NSString *> *NECoreCSV(id value) {
     if (why != nil) {
       fail([@"core.init: " stringByAppendingString:why]);
       return;
+    }
+    NSString *resolver = NECoreResolver;
+    if (resolver.length > 0) {
+      NECoreCall(@"network.update", @{@"dnsServers" : @[ resolver ]}, ^(NSDictionary *reply) {
+      });
     }
     NECoreCall(@"config.apply", apply, ^(NSDictionary *applyReply) {
       NSString *applyWhy = NECoreFailure(applyReply);
