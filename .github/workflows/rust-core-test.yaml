@@ -331,9 +331,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:
-      # No keystore secret in this repository: the test APK is signed with the runner's debug key,
-      # so it installs beside nothing and must not be taken for a release build.
-      FLCLASHYF_TEST_DEBUG_SIGNING: '1'
+      # Every test APK is signed with the same FlclashYF-RS key, so a new one installs over the last.
+      ANDROID_SIGNING_CERT_SHA256: 505d562ed63edbd4b45d581a2331bc5a02f670f43a3a4c800dcb928955c508e7
     steps:
       # concord + tsnet + rust_api + Gradle outgrow the runner's free space otherwise.
       - name: Free disk space
@@ -370,6 +369,22 @@ jobs:
           bundle=concord/assets/ca-certificates.crt
           curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
           echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
+      - name: Setup Android signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
+          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo 'the KEYSTORE secret is missing'; exit 1; }
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/keystore.jks
+          chmod 600 android/app/keystore.jks
+          {
+            printf 'keyAlias=%s\n' "$SIGNING_KEY_ALIAS"
+            printf 'storePassword=%s\n' "$SIGNING_STORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$SIGNING_KEY_PASSWORD"
+          } >> android/local.properties
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -459,15 +474,21 @@ jobs:
           fi
           grep -q 'lib/arm64-v8a/libconcord_tsnet.so' apk-libs.txt || echo '::warning::libconcord_tsnet.so (Tailscale) is not packaged'
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$apksigner" verify --print-certs "$apk" | grep -v 'SHA-1'
+          "$apksigner" verify --print-certs "$apk" | grep -v 'SHA-1' | tee apk-cert.txt
+          grep -qi "SHA-256 digest: $ANDROID_SIGNING_CERT_SHA256" apk-cert.txt || {
+            echo 'the APK is not signed with the fixed FlclashYF-RS key'; exit 1; }
           sha256sum "$apk"
 
       - name: Package
         run: |
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
-            "dist/FlClashYF-RS-android-arm64-v8a-${GITHUB_SHA::8}-debugsigned.apk"
+            "dist/FlClashYF-RS-android-arm64-v8a-${GITHUB_SHA::8}.apk"
           ls -la dist
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f android/app/keystore.jks android/local.properties
 
       - name: Upload
         uses: actions/upload-artifact@v4
