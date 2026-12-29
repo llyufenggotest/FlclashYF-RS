@@ -215,6 +215,19 @@ class ConcordCoreHandler extends CoreHandlerInterface {
     return true;
   }
 
+  /// Takes over a Core another process initialized in [home].
+  void adopt(String home) {
+    _home = home;
+    _initialized = true;
+    _ensureEvents();
+  }
+
+  /// `config.apply` from a source the app's own setup does not build.
+  Future<void> applyRaw(Map<String, Object?> source) async {
+    await _call<void>('config.apply', (_) {}, params: {'source': source});
+    _ensureEvents();
+  }
+
   @override
   Future<bool> get isInit async => _initialized && client.session != null;
 

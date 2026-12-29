@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'concord/android_core.dart';
 import 'concord/ffi_channel.dart';
+import 'concord/ios_core.dart';
 import 'desktop/model.dart';
 import 'interface.dart';
 import 'method.dart';
@@ -192,11 +193,10 @@ CoreHandlerInterface? get coreLib {
       sharedState: () => globalState.container.read(sharedStateProvider),
     );
   }
-  // iOS with `ios_core: concord`: Dart drives the App's in-process core over FFI
-  // (DynamicLibrary.process()); the VPN extension runs its own core, which replays the
-  // apply the App saved in the shared home, and the platform service starts/stops it.
+  // iOS with `ios_core: concord`: the App's in-process core over FFI, and the VPN
+  // extension's over its App Group socket while the tunnel runs.
   if (system.isIOS && iosHasConcordCore()) {
-    return _androidConcordCore ??= AndroidConcordCore(
+    return _androidConcordCore ??= IosConcordCore.platform(
       service!,
       sharedState: () => globalState.container.read(sharedStateProvider),
       frames: (onSession) => FfiFrameChannel(
