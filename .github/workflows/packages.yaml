@@ -179,16 +179,43 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           $sha = "${{ github.sha }}".Substring(0, 8)
-          7z a -t7z -mx=9 "dist/FlClashYF-RS-windows-x64-$sha.7z" ./build/windows/x64/runner/Release/*
-          if ($LASTEXITCODE -ne 0) { throw '7z failed' }
+          python -m pip install --quiet jinja2 pyyaml
+          if ($LASTEXITCODE -ne 0) { throw 'pip failed' }
+          python scripts/build_windows_installer.py build/windows/x64/runner/Release "dist/FlClashYF-RS-windows-x64-$sha-setup.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
           Get-ChildItem dist
+
+      # Installing over an existing copy must replace the program and leave the user's data alone.
+      - name: Install twice and check the data survives
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $setup = (Get-ChildItem dist/*-setup.exe).FullName
+          $app = "$env:ProgramFiles\FlClash"
+          # path_provider: %APPDATA%\<CompanyName>\<ProductName> of Runner.rc.
+          $data = "$env:APPDATA\cc.chenx\flclash"
+          New-Item -ItemType Directory -Force "$data\profiles" | Out-Null
+          Set-Content "$data\profiles\overlay-check.yaml" 'mode: rule'
+          foreach ($round in 1, 2) {
+            $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\setup$round.log" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\setup$round.log" -Tail 60; throw "install $round exited $($p.ExitCode)" }
+            foreach ($f in 'FlClash.exe', 'FlClashCore.exe', 'FlClashHelperService.exe', 'manifest.json', 'concord_tsnet.dll') {
+              $want = (Get-FileHash "build/windows/x64/runner/Release/$f").Hash
+              if ((Get-FileHash "$app\$f").Hash -ne $want) { throw "install ${round}: $f differs" }
+            }
+            if (Test-Path "$app\config") { throw 'the install is in portable mode' }
+            if ((Get-Content "$data\profiles\overlay-check.yaml") -ne 'mode: rule') { throw "install $round touched the data" }
+            # A damaged program file must be repaired by the next install.
+            if ($round -eq 1) { Set-Content "$app\manifest.json" 'old' }
+            Write-Host "install ${round}: ok"
+          }
 
       - name: Upload
         uses: actions/upload-artifact@v7
         with:
           # The package itself, not a zip around it; the artifact takes the file's name.
           archive: false
-          path: dist/*.7z
+          path: dist/*-setup.exe
           if-no-files-found: error
           retention-days: 14
 
