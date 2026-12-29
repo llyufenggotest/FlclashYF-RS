@@ -171,14 +171,16 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           $sha = "${{ github.sha }}".Substring(0, 8)
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "dist/FlClashYF-RS-windows-x64-$sha.zip"
+          7z a -t7z -mx=9 "dist/FlClashYF-RS-windows-x64-$sha.7z" ./build/windows/x64/runner/Release/*
+          if ($LASTEXITCODE -ne 0) { throw '7z failed' }
           Get-ChildItem dist
 
       - name: Upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: FlClashYF-RS-windows-x64
-          path: dist/*.zip
+          # The package itself, not a zip around it; the artifact takes the file's name.
+          archive: false
+          path: dist/*.7z
           if-no-files-found: error
           retention-days: 14
 
@@ -317,14 +319,15 @@ jobs:
           mkdir -p dist dmg
           cp -R build/macos/Build/Products/Release/FlClash.app dmg/
           ln -s /Applications dmg/Applications
-          hdiutil create -volname FlClash -srcfolder dmg -ov -format UDZO \
+          hdiutil create -volname FlClash -srcfolder dmg -ov -format ULMO \
             "dist/FlClashYF-RS-macos-${{ matrix.arch }}-${GITHUB_SHA:0:8}.dmg"
           ls -la dist
 
       - name: Upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: FlClashYF-RS-macos-${{ matrix.arch }}
+          # The package itself, not a zip around it; the artifact takes the file's name.
+          archive: false
           path: dist/*.dmg
           if-no-files-found: error
           retention-days: 14
@@ -494,9 +497,10 @@ jobs:
         run: rm -f android/app/keystore.jks android/local.properties
 
       - name: Upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: FlClashYF-RS-android-arm64-v8a
+          # The package itself, not a zip around it; the artifact takes the file's name.
+          archive: false
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -621,9 +625,10 @@ jobs:
           ls -la dist
 
       - name: Upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: FlClashYF-RS-ios-arm64-unsigned
+          # The package itself, not a zip around it; the artifact takes the file's name.
+          archive: false
           path: dist/*.ipa
           if-no-files-found: error
           retention-days: 14

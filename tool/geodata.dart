@@ -4,21 +4,23 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+/// Only what the concord Core reads; GEOIP rules use the MMDB.
 const geoDataSources = {
-  'BundleMRS.7z':
-      'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/BundleMRS.7z',
   'GeoIP.metadb':
       'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb',
   'ASN.mmdb':
       'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb',
-  'GeoIP.dat':
-      'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat',
   'GeoSite.dat':
       'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat',
 };
 
-/// Already-compressed resources are shipped unchanged.
-const geoDataUnpacked = {'BundleMRS.7z'};
+/// Resources earlier builds packed and this Core never opens.
+const geoDataDropped = [
+  'BundleMRS.7z',
+  'GeoIP.dat',
+  'GeoIP.dat.xz',
+  'GeoIP.dat.zlib',
+];
 const geoManifestName = 'geo-manifest.json';
 
 /// Downloads raw Geo resources into `.dart_tool/geodata` (build cache) and
@@ -36,6 +38,10 @@ Future<void> ensureGeoData({
   dataDir.createSync(recursive: true);
   cacheDir.createSync(recursive: true);
   final xzAvailable = useXz ?? await _hasXz();
+  for (final name in geoDataDropped) {
+    final stale = File(p.join(dataDir.path, name));
+    if (stale.existsSync()) stale.deleteSync();
+  }
 
   final resources = <Map<String, Object>>[];
   for (final entry in sources.entries) {
@@ -58,41 +64,33 @@ Future<void> ensureGeoData({
     final digest = (await sha256.bind(raw.openRead()).first).toString();
 
     final legacy = File(p.join(dataDir.path, entry.key));
-    final String asset;
-    final String codec;
-    if (geoDataUnpacked.contains(entry.key)) {
-      asset = entry.key;
-      codec = 'none';
-      await _atomicCopy(raw, legacy);
+    final codec = xzAvailable ? 'xz' : 'zlib';
+    final asset = '${entry.key}.$codec';
+    final packed = File(p.join(dataDir.path, asset));
+    final tmp = File('${packed.path}.tmp');
+    if (codec == 'xz') {
+      // -6 keeps the LZMA2 dictionary at 8 MiB for mobile decode memory.
+      final args = ['-6', '-c', '-T1', '--check=crc64', raw.path];
+      final r = await Process.run('xz', args, stdoutEncoding: null);
+      if (r.exitCode != 0) {
+        throw ProcessException('xz', args, '${r.stderr}', r.exitCode);
+      }
+      tmp.writeAsBytesSync(r.stdout as List<int>, flush: true);
     } else {
-      codec = xzAvailable ? 'xz' : 'zlib';
-      asset = '${entry.key}.$codec';
-      final packed = File(p.join(dataDir.path, asset));
-      final tmp = File('${packed.path}.tmp');
-      if (codec == 'xz') {
-        // -6 keeps the LZMA2 dictionary at 8 MiB for mobile decode memory.
-        final args = ['-6', '-c', '-T1', '--check=crc64', raw.path];
-        final r = await Process.run('xz', args, stdoutEncoding: null);
-        if (r.exitCode != 0) {
-          throw ProcessException('xz', args, '${r.stderr}', r.exitCode);
-        }
-        tmp.writeAsBytesSync(r.stdout as List<int>, flush: true);
-      } else {
-        tmp.writeAsBytesSync(
-          ZLibEncoder(level: 9).convert(raw.readAsBytesSync()),
-          flush: true,
-        );
-      }
-      if (packed.existsSync()) packed.deleteSync();
-      tmp.renameSync(packed.path);
-      // Remove raw/other-codec copies so Flutter does not bundle duplicates.
-      final other = codec == 'xz' ? 'zlib' : 'xz';
-      for (final stale in [
-        legacy,
-        File(p.join(dataDir.path, '${entry.key}.$other')),
-      ]) {
-        if (stale.existsSync()) stale.deleteSync();
-      }
+      tmp.writeAsBytesSync(
+        ZLibEncoder(level: 9).convert(raw.readAsBytesSync()),
+        flush: true,
+      );
+    }
+    if (packed.existsSync()) packed.deleteSync();
+    tmp.renameSync(packed.path);
+    // Remove raw/other-codec copies so Flutter does not bundle duplicates.
+    final other = codec == 'xz' ? 'zlib' : 'xz';
+    for (final stale in [
+      legacy,
+      File(p.join(dataDir.path, '${entry.key}.$other')),
+    ]) {
+      if (stale.existsSync()) stale.deleteSync();
     }
     resources.add({
       'name': entry.key,
@@ -115,13 +113,6 @@ Future<bool> _hasXz() async {
   } catch (_) {
     return false;
   }
-}
-
-Future<void> _atomicCopy(File from, File to) async {
-  final tmp = File('${to.path}.tmp');
-  await from.copy(tmp.path);
-  if (to.existsSync()) to.deleteSync();
-  tmp.renameSync(to.path);
 }
 
 Future<void> _downloadGeoData({required String url, required File file}) async {

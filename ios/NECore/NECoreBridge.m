@@ -113,7 +113,8 @@ static BOOL NECoreEnsureStarted(void) {
   dispatch_once(&once, ^{
     ConcordIosOptions options = {
         .worker_threads = 2,
-        .memory_limit = 50ull << 20,
+        // Sheds caches at 44 MiB and closes connections at 46; the system kills near 48-50.
+        .memory_limit = 48ull << 20,
         .memory_safety_margin = 2ull << 20,
     };
     started = concord_start(&options) == 0;

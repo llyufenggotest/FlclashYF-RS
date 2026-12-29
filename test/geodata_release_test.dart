@@ -14,13 +14,7 @@ final rawDir =
     Platform.environment['GEO_RAW_DIR'] ??
     'F:/Temp/oix-test/evidence/flclashyf-geodata-094/raw';
 
-const names = [
-  'GeoIP.metadb',
-  'GeoIP.dat',
-  'GeoSite.dat',
-  'ASN.mmdb',
-  'BundleMRS.7z',
-];
+const names = ['GeoIP.metadb', 'GeoSite.dat', 'ASN.mmdb'];
 
 void main() {
   late Directory root;
@@ -38,7 +32,6 @@ void main() {
     originals = {};
     for (final n in names) {
       final f = File(p.join(rawDir, n));
-      // BundleMRS.7z is not part of the APK sample; synthesize opaque bytes.
       originals[n] = f.existsSync()
           ? f.readAsBytesSync()
           : Uint8List.fromList(List.generate(65536, (i) => (i * 31) % 256));
@@ -50,6 +43,11 @@ void main() {
       await req.response.close();
     });
     final sw = Stopwatch()..start();
+    for (final stale in geodata.geoDataDropped) {
+      File(p.join(root.path, 'assets', 'data', stale))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('stale');
+    }
     await geodata.ensureGeoData(
       rootDir: root.path,
       sources: {
@@ -66,24 +64,23 @@ void main() {
     await root.delete(recursive: true);
   });
 
-  test('manifest: four packed losslessly, BundleMRS shipped raw', () async {
+  test('manifest: three packed losslessly, unread files dropped', () async {
+    for (final stale in geodata.geoDataDropped) {
+      expect(File(p.join(dataDir, stale)).existsSync(), isFalse);
+    }
     final m =
         jsonDecode(
               File(p.join(dataDir, geodata.geoManifestName)).readAsStringSync(),
             )
             as Map<String, dynamic>;
     final entries = (m['resources'] as List).cast<Map<String, dynamic>>();
-    expect(entries.length, 5);
+    expect(entries.length, 3);
     var raw = 0, packed = 0;
     for (final e in entries) {
       final name = e['name'] as String;
       final asset = File(p.join(dataDir, e['asset'] as String));
       expect(e['size'], originals[name]!.length);
       expect(e['sha256'], sha256.convert(originals[name]!).toString());
-      if (name == 'BundleMRS.7z') {
-        expect(e['codec'], 'none');
-        continue;
-      }
       expect(e['codec'], anyOf('xz', 'zlib'));
       expect(
         File(p.join(dataDir, name)).existsSync(),
@@ -97,7 +94,7 @@ void main() {
         '${e['codec']}=${asset.lengthSync()}',
       );
     }
-    stdout.writeln('four total raw=$raw packed=$packed');
+    stdout.writeln('three total raw=$raw packed=$packed');
   });
 
   test(
@@ -163,7 +160,7 @@ void main() {
         'custom',
       );
       expect(File(p.join(home.path, 'ASN.mmdb')).lengthSync(), 0);
-      expect(byName['GeoIP.dat'], GeoInstallStatus.installed);
+      expect(byName['GeoIP.metadb'], GeoInstallStatus.installed);
     },
   );
 
@@ -172,7 +169,7 @@ void main() {
     () async {
       final home = await Directory(p.join(root.path, 'home3')).create();
       // Simulated crash mid-extract: stale temp left behind, target missing.
-      final stale = File(p.join(home.path, 'GeoIP.dat$geoTempSuffix.999'))
+      final stale = File(p.join(home.path, 'ASN.mmdb$geoTempSuffix.999'))
         ..writeAsBytesSync(List.filled(1000, 7));
       // Corrupt GeoIP.metadb payload (truncate packed asset).
       Future<Uint8List> corruptLoad(String asset) async {
@@ -189,10 +186,10 @@ void main() {
       );
       final byName = {for (final x in r) x.name: x};
       expect(stale.existsSync(), isFalse);
-      expect(byName['GeoIP.dat']!.status, GeoInstallStatus.installed);
+      expect(byName['ASN.mmdb']!.status, GeoInstallStatus.installed);
       expect(
-        await sha(File(p.join(home.path, 'GeoIP.dat'))),
-        sha256.convert(originals['GeoIP.dat']!).toString(),
+        await sha(File(p.join(home.path, 'ASN.mmdb'))),
+        sha256.convert(originals['ASN.mmdb']!).toString(),
       );
       expect(byName['GeoIP.metadb']!.status, GeoInstallStatus.failed);
       expect(File(p.join(home.path, 'GeoIP.metadb')).existsSync(), isFalse);

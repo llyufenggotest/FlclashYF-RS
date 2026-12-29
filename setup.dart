@@ -594,6 +594,19 @@ Future<int> packageIOSNoSign({
       }
     }
 
+    // Local and debug symbols are a third of each executable. Exported ones stay:
+    // Dart resolves concord_* through the Runner. Must precede signing.
+    for (final binary in [
+      p.join(appDir.path, 'Runner'),
+      p.join(appDir.path, 'PlugIns', 'NECore.appex', 'NECore'),
+    ]) {
+      final strip = await Process.run('xcrun', ['strip', '-x', '-S', binary]);
+      if (strip.exitCode != 0) {
+        stderr.write(strip.stderr);
+        return strip.exitCode;
+      }
+    }
+
     final genericSignExit = await _adHocCodesign(appDir.path, deep: true);
     if (genericSignExit != 0) return genericSignExit;
 
