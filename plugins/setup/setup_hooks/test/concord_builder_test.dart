@@ -181,6 +181,24 @@ void main() {
       expect(ran, isFalse);
     });
 
+    test('gives only the macOS Core an Info.plist with a dotted id', () {
+      final builder = ConcordBuilder(rootDir: root.path, config: config);
+      final windows = builder.distArguments(Target.windowsAmd64, 'out');
+      expect(windows, isNot(contains('--macos-info-plist')));
+      for (final target in [Target.macosArm64, Target.macosAmd64]) {
+        final args = builder.distArguments(target, 'out');
+        final plist = File(args[args.indexOf('--macos-info-plist') + 1]);
+        expect(
+          plist.readAsStringSync(),
+          contains('<string>$concordCoreBundleId</string>'),
+        );
+      }
+      expect(
+        () => concordCoreInfoPlist('nodot'),
+        throwsA(isA<BuildException>()),
+      );
+    });
+
     test('names the concord triple for every desktop target', () {
       expect(Target.windowsAmd64.concordTriple, 'x86_64-pc-windows-msvc');
       expect(Target.windowsArm64.concordTriple, 'aarch64-pc-windows-msvc');

@@ -179,6 +179,153 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  macos:
+    name: macOS ${{ matrix.arch }} test package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            arch: arm64
+            xcode_arch: arm64
+            excluded: x86_64
+          - os: macos-26-intel
+            arch: x64
+            xcode_arch: x86_64
+            excluded: arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The Oix DNS-Auth seed is compiled into the core (option_env! in concord's
+      # crates/proxy/src/oix_dns_auth.rs). Without it every Oix Snell node fails to dial,
+      # so a package must not be built at all.
+      - name: Check the Oix DNS-Auth seed
+        env:
+          OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
+        run: |
+          python3 -c "import base64,os,sys; s=os.environ.get('OIX_DNS_AUTH_SEED','').strip(); ok=False
+          try: ok=len(base64.b64decode(s, validate=True))==32
+          except Exception: pass
+          sys.exit(0 if ok else 'OIX_DNS_AUTH_SEED secret is missing or not base64 of 32 bytes')"
+
+      - name: Fetch the concord submodule
+        run: |
+          git submodule update --init --depth 1 concord
+          git -C concord log -1 --format='concord %H %s'
+
+      - name: Fetch CA certificates
+        run: |
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | shasum -a 256 -c -
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s /Applications/Xcode_26.2.app || true
+          xcodebuild -version
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: rust-core-macos-${{ matrix.arch }}
+          workspaces: |
+            concord
+            plugins/rust_api/rust
+          cache-directories: .dart_tool/hooks_runner
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Toolchain versions
+        run: |
+          flutter --version
+          go version
+          (cd concord && rustc -V && cargo -V)
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Pack Geo databases
+        run: python3 tool/fetch_geodata.py
+
+      # Impeller is unreliable on Intel Macs, as upstream FlClash notes.
+      - name: Disable Impeller on Intel macOS
+        if: matrix.arch == 'x64'
+        run: plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
+
+      # Flutter runs the native build hook with a filtered environment that drops
+      # OIX_DNS_AUTH_SEED, so hand it to cargo through the user config's [env] table
+      # (found via the allowlisted HOME). Removed again right after the build.
+      - name: Give cargo the Oix DNS-Auth seed
+        env:
+          OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
+        run: |
+          python3 -c "import os,pathlib; d=pathlib.Path.home()/'.cargo'; d.mkdir(exist_ok=True); f=d/'config.toml'; old=f.read_text() if f.exists() else ''; assert '[env]' not in old; f.write_text(old+'\n[env]\nOIX_DNS_AUTH_SEED = \"'+os.environ['OIX_DNS_AUTH_SEED'].strip()+'\"\n')"
+
+      # One architecture per package: the hook builds one Core per arch into the same
+      # libclash/macos, so the Xcode build must not ask for both (setup.dart does the same).
+      - name: Build
+        run: |
+          echo '{"APP_ENV":"pre","APP_ARCH":"${{ matrix.arch }}"}' > env.json
+          printf 'ARCHS = %s\nEXCLUDED_ARCHS = %s\n' '${{ matrix.xcode_arch }}' '${{ matrix.excluded }}' > "$RUNNER_TEMP/arch.xcconfig"
+          XCODE_XCCONFIG_FILE="$RUNNER_TEMP/arch.xcconfig" flutter build macos --release --dart-define-from-file=env.json -v
+
+      - name: Remove the seed from the cargo config
+        if: always()
+        run: |
+          python3 -c "import pathlib,re; f=pathlib.Path.home()/'.cargo'/'config.toml'; f.exists() and f.write_text(re.sub(r'\n\[env\]\nOIX_DNS_AUTH_SEED = \"[^\"]*\"\n','',f.read_text()))"
+
+      - name: Check the bundle
+        env:
+          OIX_DNS_AUTH_SEED: ${{ secrets.OIX_DNS_AUTH_SEED }}
+        run: |
+          app=build/macos/Build/Products/Release/FlClash.app
+          ls -la "$app/Contents/MacOS"
+          for f in FlClash FlClashCore libconcord_tsnet.dylib; do
+            test -f "$app/Contents/MacOS/$f" || { echo "missing Contents/MacOS/$f"; exit 1; }
+            echo "$f: $(lipo -archs "$app/Contents/MacOS/$f")"
+            lipo -archs "$app/Contents/MacOS/$f" | grep -qw '${{ matrix.xcode_arch }}' || { echo "$f lacks ${{ matrix.xcode_arch }}"; exit 1; }
+          done
+          python3 -c "import os,sys; s=os.environ['OIX_DNS_AUTH_SEED'].strip().encode(); ok=s in open('$app/Contents/MacOS/FlClashCore','rb').read(); print('seed embedded:', ok); sys.exit(0 if ok else 'FlClashCore was built without the Oix DNS-Auth seed')"
+          geo="$app/Contents/Frameworks/App.framework/Resources/flutter_assets/assets/data"
+          ls -la "$geo"
+          for f in geo-manifest.json GeoIP.metadb.xz GeoSite.dat.xz ASN.mmdb.xz; do
+            test -f "$geo/$f" || { echo "missing Geo asset $f"; exit 1; }
+          done
+          otool -L "$app/Contents/MacOS/FlClashCore"
+          codesign -dv "$app" 2>&1 | head -5
+          shasum -a 256 "$app/Contents/MacOS/FlClashCore" "$app/Contents/MacOS/libconcord_tsnet.dylib"
+
+      - name: Package
+        run: |
+          mkdir -p dist dmg
+          cp -R build/macos/Build/Products/Release/FlClash.app dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname FlClash -srcfolder dmg -ov -format UDZO \
+            "dist/FlClashYF-RS-macos-${{ matrix.arch }}-${GITHUB_SHA:0:8}.dmg"
+          ls -la dist
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlClashYF-RS-macos-${{ matrix.arch }}
+          path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
   android:
     name: Android arm64-v8a test package
     runs-on: ubuntu-latest

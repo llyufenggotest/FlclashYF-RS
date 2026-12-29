@@ -11,6 +11,28 @@ import 'util.dart';
 
 final _log = Logger('concord_builder');
 
+/// The bundle id the macOS Core carries in its embedded Info.plist.
+const concordCoreBundleId = 'cc.llyufeng.flclash.core';
+
+/// A non-root Core sees other sockets on macOS 27 only under a dotted id.
+String concordCoreInfoPlist(String bundleId) {
+  if (!RegExp(r'^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$').hasMatch(bundleId)) {
+    throw BuildException(
+      'The Core bundle id must be a reverse-DNS name with a dot: $bundleId',
+    );
+  }
+  return '''
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+\t<key>CFBundleIdentifier</key>
+\t<string>$bundleId</string>
+</dict>
+</plist>
+''';
+}
+
 /// What `xtask dist` published for one target: the Core, the Tailscale library
 /// it pins, and the files and directories the build read.
 class ConcordDist {
@@ -116,6 +138,19 @@ class ConcordBuilder {
     '${target.platformDir}-${target.goarch}',
   );
 
+  /// Rewritten only when its content changes, as the Core relinks on its time.
+  String writeInfoPlist() {
+    final file = File(
+      p.join(rootDir, '.dart_tool', 'setup_build_cache', 'core-info.plist'),
+    );
+    final content = concordCoreInfoPlist(concordCoreBundleId);
+    if (!file.existsSync() || file.readAsStringSync() != content) {
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(content, flush: true);
+    }
+    return file.path;
+  }
+
   List<String> distArguments(Target target, String out) => [
     'run',
     '--locked',
@@ -131,6 +166,7 @@ class ConcordBuilder {
     out,
     '--remap',
     '$rootDir=.',
+    if (target.goos == 'darwin') ...['--macos-info-plist', writeInfoPlist()],
   ];
 
   Map<String, String> distEnvironment() => {
