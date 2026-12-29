@@ -12,6 +12,9 @@ on:
       - core/sing-shadowsocks2
       - .github/workflows/ios-memory-native.yaml
   push:
+    # The concord iOS branch has no Go bridge for these fixtures; rust-core-ios.yaml builds it.
+    branches-ignore:
+      - rust-core-ios
     paths:
       - ios/NECore/**
       - ios/Runner/Core/CoreEventRelay.swift

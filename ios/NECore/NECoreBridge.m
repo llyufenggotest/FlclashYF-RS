@@ -191,9 +191,25 @@ static void NECoreSendFrame(NSMutableDictionary *frame, NECoreReply reply) {
   }
   [NECoreLock() lock];
   BOOL greeted = NECoreHelloDone;
+  // Calls made while the greeting is in flight wait for it, so the session says hello once.
+  static NSMutableArray<dispatch_block_t> *waiting;
+  if (waiting == nil) {
+    waiting = [NSMutableArray new];
+  }
+  BOOL greeting = !greeted && waiting.count > 0;
+  if (!greeted) {
+    NSMutableDictionary *queued = frame;
+    NECoreReply queuedReply = [reply copy];
+    [waiting addObject:^{
+      NECoreSendOn(session, queued, queuedReply);
+    }];
+  }
   [NECoreLock() unlock];
   if (greeted) {
     NECoreSendOn(session, frame, reply);
+    return;
+  }
+  if (greeting) {
     return;
   }
   NSMutableDictionary *hello = [@{
@@ -204,14 +220,15 @@ static void NECoreSendFrame(NSMutableDictionary *frame, NECoreReply reply) {
     },
   } mutableCopy];
   NECoreSendOn(session, hello, ^(NSDictionary *answer) {
-    if (answer == nil || answer[@"error"] != nil) {
-      reply(answer);
-      return;
-    }
+    BOOL ok = answer != nil && (answer[@"error"] == nil || answer[@"error"] == NSNull.null);
     [NECoreLock() lock];
-    NECoreHelloDone = YES;
+    NECoreHelloDone = ok;
+    NSArray<dispatch_block_t> *ready = [waiting copy];
+    [waiting removeAllObjects];
     [NECoreLock() unlock];
-    NECoreSendOn(session, frame, reply);
+    for (dispatch_block_t send in ready) {
+      send();
+    }
   });
 }
 
